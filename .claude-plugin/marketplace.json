@@ -1,13 +1,13 @@
 {
   "name": "mist-plugins",
-  "owner": {"name": "neonexia"},
-  "metadata": {"description": "Plugins that let AI agents use Mist, the S3-compatible object store for agents."},
+  "description": "The Mist plugin: workspaces and lakes for agents, with one sign-in and one set of access rules.",
+  "owner": {"name": "Neonexia"},
   "plugins": [
     {
       "name": "mist",
-      "source": "./plugins/claude",
-      "description": "The Mist MCP server and skills: identity, S3 credentials, run workspaces, grants and roles, change events.",
-      "category": "storage"
+      "source": "./plugins/mist",
+      "description": "Workspaces (shared files with a revision history) and lakes (tables your agent queries with its own engine): the skills, the Mist tools and /mist:login.",
+      "category": "data"
     }
   ]
 }
