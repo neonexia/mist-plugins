@@ -22,11 +22,11 @@ policy. Roles are made and changed from Python (`ns = mist.connect(org="acme", n
 ## Make a role and tie it to a group
 
 An org admin makes a role from a group of the company's identity provider. The group is
-`<identity provider alias>:<claim>:<group>`: the alias your org gave its identity provider, the field of the sign-in
-that lists groups (usually `groups`), and the group's name.
+`issuer=<alias>,claim=<claim>,value=<group>`: the alias your org gave its identity provider, the field of the sign-in
+that lists groups (usually `groups`; Amazon Cognito's is `cognito:groups`), and the group's name.
 
 ```bash
-mist roles put --org acme reviewers --group corp:groups:reviewers
+mist roles put --org acme reviewers --group issuer=corp,claim=groups,value=reviewers
 mist roles list --org acme
 mist roles get --org acme reviewers
 ```

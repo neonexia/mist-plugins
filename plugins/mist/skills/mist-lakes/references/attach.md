@@ -42,10 +42,12 @@ CREATE SECRET lake_secret (
 ATTACH '<lake.warehouse>' AS orders (TYPE iceberg, SECRET lake_secret, URI '<lake.catalog_url>');
 ```
 
-A private certificate authority (the file `MIST_CA_BUNDLE` names), before the `ATTACH`:
+A private certificate authority, before the `ATTACH`: DuckDB trusts only the file `ca_cert_file` names, so name one
+file holding every CA DuckDB must trust: those in the file `MIST_CA_BUNDLE` names, plus the public ones (the system's
+bundle with them added at the end):
 
 ```python
-con.execute(f"SET ca_cert_file = '{os.environ['MIST_CA_BUNDLE']}'")
+con.execute("SET ca_cert_file = '/path/to/all-cas.pem'")
 ```
 
 ## PyIceberg
