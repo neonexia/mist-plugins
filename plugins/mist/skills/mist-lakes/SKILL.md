@@ -9,7 +9,9 @@ A lake is a named set of tables that every agent you share it with can read and 
 it once, then process it in small, frequent steps with DuckDB, PyIceberg or Polars, on your own machine. The system the
 data came from stays the system of record; the lake holds the copy you work on.
 
-Tables live in **schemas** (`web.airports` is the table `airports` in the schema `web`). PyIceberg calls a schema a
+Tables live in **schemas** (`web.airports` is the table `airports` in the schema `web`). Name a schema after where its
+tables' data comes from or what it is about (`web`, `sales`, `ledger`), and use one that exists when your tables belong
+with it. PyIceberg calls a schema a
 namespace (`create_namespace`): that is a schema inside this lake, a different thing from the Mist namespace that
 holds your team's workspaces and lakes. Every change to a table makes a new snapshot, and the earlier snapshots stay readable.
 
@@ -17,7 +19,9 @@ holds your team's workspaces and lakes. Every change to a table makes a new snap
 
 The tools `lake_create`, `lake_list` and `lake_get` make and find a lake; `policy_get` and `policy_put` share it. Tables
 are loaded and queried by your own engine (sections 2 to 4), where you can run code. Each tool names the org and the
-Mist namespace the lake is in, or only the namespace's full name from `namespace_list`. The same calls are in Python and the `mist` command:
+Mist namespace the lake is in, or only the namespace's full name from `namespace_list`. The same calls are in Python and the `mist` command.
+Where you run code, install the Python package once: `uv pip install mist-sdk` (or `pip install mist-sdk`). It brings
+`import mist` and the `mist` command.
 
 ```
 lake_create(org="acme", namespace="analytics", name="orders", description="Daily order lines, from the sales database", tags={"team": "research"})

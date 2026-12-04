@@ -3,8 +3,9 @@
 Open this to attach DuckDB, PyIceberg or Polars to a lake, or when the engine cannot verify Mist's certificate.
 
 You need `lake.catalog_url` and `lake.warehouse` (`ns.lakes.get("orders")`), and your sign-in: the file named by
-`MIST_IDENTITY_TOKEN_FILE`, else `AWS_WEB_IDENTITY_TOKEN_FILE`. If neither is set, stop and ask the person to run
-`mist login` and set the variable it prints.
+`MIST_IDENTITY_TOKEN_FILE`, else `AWS_WEB_IDENTITY_TOKEN_FILE`, else `~/.mist/identity-token`, where `mist login`
+keeps a person's sign-in. If none of them is there, stop and ask the person to sign in: `/mist:login <url>` in Claude Code, `mist login <url>` in
+a terminal.
 
 Your sign-in goes into the attach call and nowhere else: keep it out of everything you print, save, log or send.
 
@@ -18,15 +19,16 @@ import os
 import duckdb
 
 con = duckdb.connect()
-con.execute("LOAD iceberg; LOAD httpfs")
-token_file = os.environ.get("MIST_IDENTITY_TOKEN_FILE") or os.environ["AWS_WEB_IDENTITY_TOKEN_FILE"]
+con.execute("INSTALL iceberg; INSTALL httpfs; LOAD iceberg; LOAD httpfs")
+token_file = (os.environ.get("MIST_IDENTITY_TOKEN_FILE") or os.environ.get("AWS_WEB_IDENTITY_TOKEN_FILE")
+              or os.path.expanduser("~/.mist/identity-token"))
 token = open(token_file).read().strip()
 con.execute(f"CREATE SECRET lake_token (TYPE iceberg, TOKEN '{token}')")
 con.execute(f"ATTACH '{lake.warehouse}' AS orders (TYPE iceberg, SECRET lake_token, URI '{lake.catalog_url}')")
 ```
 
 In a long session, a statement that answers "Authentication failed": run this block again (it opens a new
-connection and attaches with the sign-in the file holds now). If it still fails, ask the person to run `mist login`.
+connection and attaches with the sign-in the file holds now). If it still fails, ask the person to sign in again (`/mist:login` in Claude Code, `mist login` in a terminal).
 
 A session that must run for hours without a person, when your environment gives you a client id, a client secret
 and the identity provider's token address: attach with them instead. `OAUTH2_SCOPE 'profile'` is needed.
@@ -42,12 +44,16 @@ CREATE SECRET lake_secret (
 ATTACH '<lake.warehouse>' AS orders (TYPE iceberg, SECRET lake_secret, URI '<lake.catalog_url>');
 ```
 
-A private certificate authority, before the `ATTACH`: DuckDB trusts only the file `ca_cert_file` names, so name one
-file holding every CA DuckDB must trust: those in the file `MIST_CA_BUNDLE` names, plus the public ones (the system's
-bundle with them added at the end):
+A private certificate authority (`MIST_CA_BUNDLE` is set), before the `ATTACH`: DuckDB trusts only the file
+`ca_cert_file` names, so make one file holding the CAs of `MIST_CA_BUNDLE` and the public ones (`uv pip install
+certifi`, or `pip install certifi`), and name it:
 
 ```python
-con.execute("SET ca_cert_file = '/path/to/all-cas.pem'")
+import certifi
+
+all_cas = open(os.environ["MIST_CA_BUNDLE"]).read() + "\n" + open(certifi.where()).read()
+open("all-cas.pem", "w").write(all_cas)
+con.execute("SET ca_cert_file = 'all-cas.pem'")
 ```
 
 ## PyIceberg
@@ -59,7 +65,8 @@ import os
 
 from pyiceberg.catalog import load_catalog
 
-token_file = os.environ.get("MIST_IDENTITY_TOKEN_FILE") or os.environ["AWS_WEB_IDENTITY_TOKEN_FILE"]
+token_file = (os.environ.get("MIST_IDENTITY_TOKEN_FILE") or os.environ.get("AWS_WEB_IDENTITY_TOKEN_FILE")
+              or os.path.expanduser("~/.mist/identity-token"))
 token = open(token_file).read().strip()
 catalog = load_catalog("lake", **{"type": "rest", "uri": lake.catalog_url, "warehouse": lake.warehouse, "token": token})
 table = catalog.load_table("web.airports")
@@ -77,8 +84,9 @@ catalog = load_catalog("lake", **{
 })
 ```
 
-A private certificate authority: add `"ssl": {"cabundle": "<the CA file>"}` to the properties above, or set
-`REQUESTS_CA_BUNDLE` to the file before you start.
+A private certificate authority: PyIceberg too trusts only the file it is given. Make `all-cas.pem` as for DuckDB
+above and add `"ssl": {"cabundle": "all-cas.pem"}` to the properties above, or set `REQUESTS_CA_BUNDLE` to that file
+before you start.
 
 A `table` object you loaded more than 15 minutes ago: call `table.refresh()` before you read or write through it, or
 load it again with `catalog.load_table(...)`.
@@ -100,7 +108,7 @@ df.write_iceberg(catalog.load_table("web.airports_copy"), mode="append")
 
 `write_iceberg` writes into a table that exists: make it first with `catalog.create_table("web.airports_copy",
 schema=df.to_arrow().schema)`. Read a lake's table with `pl.scan_iceberg` and the table's name and the `catalog`, as
-above. With a private certificate authority, set `SSL_CERT_FILE` to its file.
+above. With a private certificate authority, set `SSL_CERT_FILE` to `all-cas.pem` (made as for DuckDB above).
 
 ## When it fails
 

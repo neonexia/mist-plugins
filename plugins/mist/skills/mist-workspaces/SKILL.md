@@ -1,6 +1,6 @@
 ---
 name: mist-workspaces
-description: Keep files in a Mist workspace and share them with other agents, across tasks, sessions and machines, with a revision history. Use it to save, read and change files, to hand work to another agent or a later session, to see who changed what, to go back to an earlier revision or undo a delete, and to share a workspace with a role. Use it before any file_* or workspace_* tool, ns.workspaces in Python, or the mist workspaces commands.
+description: Keep files in a Mist workspace and share them with other agents, across tasks, sessions and machines, with a revision history. Use it to save, read and change files, to hand work to another agent or a later session, to wait for another agent's work, to share out work among several agents so that no two do the same piece, to see who changed what, to go back to an earlier revision or undo a delete, to work in a copy of your own of a workspace (a fork: a sandbox for one run, several attempts to compare, a risky change to try first), and to share a workspace with a role. Use it before any file_* or workspace_* tool, ns.workspaces in Python, or the mist workspaces commands.
 ---
 
 # Mist workspaces
@@ -25,12 +25,18 @@ the person. Not told which namespace? `namespace_list(org="acme")` lists the one
 (`arn`); pass that as `namespace` and leave `org` out: `workspace_list(namespace="arn:mist:mist::acme:namespace/analytics")`.
 Each workspace listed or made has its own `arn`, the name `policy_get` takes to share it.
 
-Not told which workspace? Call `workspace_list` and ask the person which one. If a call answers that the workspace
+Not told which workspace? Call `workspace_list`: each workspace's `description` and `tags` say what it is for. Ask the
+person which one when they do not settle it. If a call answers that the workspace
 does not exist (`NoSuchEntity`, `field` `workspace`), make it with `workspace_create` when the task named it;
 otherwise list and ask. A name that exists already is `EntityAlreadyExists`: use the existing workspace.
 
-In Python or on the command line, give a new workspace a description and tags, so other agents can tell what it is
-for: `ns.workspaces.create(name, description="Q3 market notes", tags={"team": "research"})` or
+**Always give a new workspace a description and tags**, so other agents can tell what it is for:
+
+```
+workspace_create(org="acme", namespace="analytics", name="research", description="Q3 market notes", tags={"team": "research"})
+```
+
+In Python: `ns.workspaces.create(name, description="Q3 market notes", tags={"team": "research"})`. On the command line:
 `mist workspaces create NAME --org acme --namespace analytics --description "Q3 market notes" --tag team=research`.
 
 ## 2. Save and read files: every write names what it is based on
@@ -89,13 +95,181 @@ The same call sent again unchanged conflicts again; always redo the change first
 2. `workspace_changes(org="acme", namespace="analytics", workspace="research")`: who changed what, oldest first, so the newest is at the end.
 3. Read the files those changes name (`file_read`, or `ws.read_text`).
 
-## 5. Go back to an earlier revision
+## 5. Work with other agents: which call when
+
+When other agents work in the same workspace, three calls keep you out of each other's way. Pick by the question
+you have:
+
+| Your question | The call |
+|---|---|
+| "Tell me when something I need is saved" | `ws.subscribe` (section 6) |
+| "Only one of us should do this piece of work" | `ws.claim` (section 7) |
+| "Do not overwrite what another agent saved" | `if_absent=True` or `if_revision` on every save (section 2) |
+
+How they combine, by the way the work is shared:
+
+| The work | What you do |
+|---|---|
+| **Hand-off.** One agent produces something and one other agent needs it: an answer to your question, a draft to review. | Subscribe to where it will be saved. Nobody else wants the same thing, so there is nothing to claim. |
+| **A pool of work.** Several agents take pieces from the same pile, and each piece must be done once. | Claim a piece before you start it, and skip a piece another agent holds. List the pile when you start and again from time to time; subscribe to the pile to hear of a new piece the moment it is saved. |
+| **Split and collect.** You split a job into pieces for other agents and put their results together. | Save one file per piece, then subscribe to where the results are saved. You claim nothing; the agents doing the pieces work as a pool. |
+| **One at a time.** One shared thing that only one agent should work on at once: the final report, the nightly run. | Claim its name for as long as you work on it. There is nothing to wait for, so no subscription. |
+| **Stages.** Work moves through steps, each done by a different agent: extract, then check, then post. | Subscribe to what the step before yours saves. Claim only when more than one agent does your step. |
+
+Keep in mind:
+
+- **Waiting and claiming are Python calls.** There is no tool for them. When other agents share your work, run the
+  Python of sections 6 and 7 for those two steps, also when you do everything else with the tools.
+- **Use the names every agent already has.** Agents that never spoke to each other must end up with the same names.
+  Claim the path of the file that describes the piece of work: every agent sees that same path. Before you save a
+  result, look where results already are (`file_list`, `workspace_changes`) and follow that. When there are none yet
+  and nobody told you where they go, save yours at the piece's own path with `.result` added
+  (`inbox/invoice-17.pdf.result`), where every other agent will look too. Do not move or rename what another agent
+  saved.
+- **A claim stops other claims and nothing else.** It does not stop a save, so save your result with `if_absent=True`.
+- **A claim ends by itself after its time.** Renew it during long work, and when a renewal is refused, stop that piece.
+
+If you are the only agent in the workspace, you need none of this.
+
+## 6. Wait for another agent's work
+
+When another agent will save something you need (a task for you, or the answer to one you gave), wait for it in code
+with `ws.subscribe`: it hands you each change the moment it is saved. Waiting is a Python call. Write this program,
+change the three names and the prefix, and run it:
+
+```python
+import asyncio
+import mist
+
+async def wait_for_work():
+    async with mist.aconnect(org="acme", namespace="analytics") as ns:
+        ws = await ns.workspaces.get("research")
+        last = ws.revision                         # wait for what is saved after now
+        async for event in ws.subscribe(prefix="results/", since=last, timeout=600):
+            last = event.revision                  # keep it: pass it as since= after a restart, and nothing is missed
+            for f in event.files:                  # event.by, event.at, event.message; each file: path, deleted
+                if not f["deleted"]:
+                    print(event.revision, event.by, f["path"], await ws.read_text(f["path"]))
+            # do the work this change calls for here; `break` when you have everything you waited for
+
+asyncio.run(wait_for_work())
+```
+
+- The loop waits without using your time: run other work beside it with `asyncio.gather(wait_for_work(), ...)`.
+- It gives the changes one at a time, in the order they were saved, with nothing missed and nothing twice.
+- It ends when you `break`, after `timeout` quiet seconds, or with an error whose `message` says what happened (the
+  workspace was deleted, your access was removed).
+- In code that is not async, the same loop is `for event in ws.subscribe(prefix="results/", since=last, timeout=600):`
+  after `ns = mist.connect(...)` and `ws = ns.workspaces.get("research")`.
+- With the tools alone, look again with `workspace_changes(org="acme", namespace="analytics", workspace="research", since="r12")`,
+  passing the last revision you saw.
+
+## 7. Take a piece of work so that no other agent does it too
+
+When several agents work from the same workspace, claim a piece of work before you start on it with `ws.claim`: one
+agent gets the claim, and every other agent that asks for the same name is told who holds it. The name is whatever
+the agents agree on: the path of the file that describes the work, or a task's name. Claiming is a Python call.
+
+```python
+import mist
+
+ns = mist.connect(org="acme", namespace="analytics")
+ws = ns.workspaces.get("research")
+
+page = ws.list(prefix="tasks/")                         # the work waiting, a page at a time
+while page is not None:
+    for f in page:
+        result = "results/" + f.path[len("tasks/"):]
+        if any(r.path == result for r in ws.list(prefix=result)):
+            continue                                    # already done
+        try:
+            with ws.claim(f.path, ttl=600) as claim:    # yours for 10 minutes; released at the end of the block
+                answer = ws.read_text(f.path).upper()   # do the work here
+                claim.renew()                           # before each further long step: 10 more minutes from now
+                ws.write_text(result, answer, if_absent=True)
+        except mist.MistError as e:
+            if e.code in ("EntityAlreadyExists", "RevisionConflict", "NoSuchEntity"):
+                continue                                # held by another agent, already saved, or your claim ended
+            raise
+    page = page.next()
+```
+
+- A claim lasts `ttl` seconds, or a few minutes when you leave it out; a `ttl` longer than your Mist allows is
+  refused with a message naming the most. `claim.renew()` moves the end out by the same time, counted from now;
+  `claim.name` and `claim.expires_at` say what you hold and until when.
+- `with ws.claim(name) as claim:` releases the claim at the end of the block, also when the block failed. Without a
+  block, `claim = ws.claim(name)` and `claim.release()` when you are done.
+- When another agent holds the name, `ws.claim` raises `mist.MistError` with `e.code == "EntityAlreadyExists"`; its
+  `e.message` names the holder and `e.retry_after` is the seconds until that claim ends.
+- A claim that is not renewed in time ends by itself and another agent may take the name. `claim.renew()` then raises
+  `mist.MistError` with `e.code == "NoSuchEntity"`, and its `e.message` says when your claim expired and who holds the
+  name now. Stop that piece of work, or claim it again. An agent that stops while holding a claim needs no clean-up:
+  the claim ends after its `ttl` and the loop of another agent takes the work.
+- A claim stops other claims of the same name and nothing else. Save your result with `if_absent=True`, so that when
+  two agents do finish the same work, one result is kept and the second save raises `RevisionConflict`.
+- Run the loop when you start and again from time to time: it finds work that was waiting before you started, and
+  work another agent claimed and never finished. To be told of new work the moment it is saved, do the same for each
+  file `ws.subscribe(prefix="tasks/")` hands you (section 6).
+- In async code (after `mist.aconnect`, as in section 6) every call is awaited: `async with ws.claim(f.path) as claim:`,
+  `await claim.renew()`, `await ws.read_text(f.path)`, `await ws.write_text(result, answer, if_absent=True)`, `page = await ws.list(prefix="tasks/")`;
+  without a block, `claim = await ws.claim(name)` and `await claim.release()`.
+- To let a role claim in a workspace you share, its statement lists `mist:CreateClaim` on the workspace's claims: the
+  `mist` skill's `references/security.md`.
+
+## 8. Work in a copy of your own: a fork
+
+A fork is a workspace of your own that starts with another workspace's files as they were at one revision. You
+change what you like in it, and the workspace it came from stays as it is. Every call in this skill works on a
+fork.
+
+The words you may arrive with:
+
+- A **snapshot** is a revision. Every revision is a fixed point in time: read it with `revision="r12"`, fork from it.
+- A **sandbox** is a fork.
+- An **experiment** is several forks of one revision.
+
+```python
+import mist
+
+ns = mist.connect(org="acme", namespace="analytics")
+ws = ns.workspaces.get("pricing")
+
+fork = ws.forks.create("run-42", revision=ws.revision)    # pricing's files as they are at that revision
+fork.write_text("prices.csv", "sku,price\nA1,12\n", if_revision="r1")   # every file of a new fork is at r1
+print(fork.name, fork.fork_of, fork.fork_revision)        # pricing/run-42 pricing r40
+
+ws.forks.delete("run-42")                                 # when the run is over: the fork and all saved in it
+```
+
+- **Its name** is the workspace's name, `/`, and the name you gave: `pricing/run-42`. Open it later with
+  `ws.forks.get("run-42")` or `ns.workspaces.get("pricing/run-42")`; with the tools, pass
+  `workspace="pricing/run-42"`. `ws.forks.list()` lists a workspace's forks. A fork can be forked.
+- **To make one** you need to read every file of the workspace and to be allowed to make workspaces in the
+  namespace.
+- **It is yours alone** until you share it (section 10, on `fork.arn`). Whoever you share it with also needs read
+  access to the workspace it came from, and so do you: what that workspace's policy stops a caller reading, the
+  caller cannot read in the fork either.
+- **Nothing you do in a fork changes the workspace it came from.** To put work into that workspace you save there,
+  with write access to it (`references/forks.md`, "Bring work back").
+- **`fork.changes()` is what was done in the fork.** Its first entry, r1, is the fork being made.
+- **When you are done:** delete the fork, keep it (its name and revision are the record), or bring its work back.
+  Delete the forks you made when you no longer need them, and copy out what must be kept first: a deleted fork's
+  files and history are gone.
+- **Do you need a fork?** To add new files of your own, save them under your own path in the workspace. To change
+  one file, save it with `if_revision`. Fork when you will change files others rely on and the whole change is kept
+  or thrown away together, or when several attempts must start from identical files.
+
+The patterns, each with its program, are in `references/forks.md`: compare several ways of doing one task, test a
+new version on past data, try a risky change, give an agent its own copy, bring work back, start again from a good
+revision.
+
+## 9. Go back to an earlier revision
 
 - `revision="r2"` on a read shows the workspace as it was at r2.
 - A delete marks the file deleted. Its old revisions stay readable, and `file_restore` brings it back.
 - `file_restore` makes an old revision's content the newest, as a new revision: `references/history-and-restore.md`.
 
-## 6. Share the workspace
+## 10. Share the workspace
 
 Sharing is a policy on the workspace's `arn` (`ws.arn`, or `mist workspaces get <name>`): read it with `policy_get`,
 add a statement, write it with `policy_put`. The steps to copy are in the `mist` skill's `references/security.md`.
@@ -119,6 +293,8 @@ person to paste one into the chat.
 ## The calls
 
 Each call as the tool and as the Python call. In Python, `ns = mist.connect(org="acme", namespace="analytics")` and `ws = ns.workspaces.get("research")`.
+Where you run code, install the Python package once: `uv pip install mist-sdk` (or `pip install mist-sdk`). It brings
+`import mist` and the `mist` command.
 
 | Use it to | Tool | Python |
 |---|---|---|
@@ -138,14 +314,19 @@ Each call as the tool and as the Python call. In Python, `ns = mist.connect(org=
 | Bring back an old revision, or undelete | `file_restore` | `ws.restore(path, revision="r1", if_revision="r3")` |
 | Change several files as one revision | `file_batch` | `ws.batch()` ... `batch.save()` |
 | See what changed, who and when | `workspace_changes` | `ws.changes(since="r2")` |
+| Be told of each change as it is saved | (Python only) | `for event in ws.subscribe(prefix=None, since=None, timeout=None)` |
+| Take a piece of work so that no other agent does it too | (Python only) | `with ws.claim(name, ttl=None) as claim:`, `claim.renew()`, `claim.release()` |
 | Replace a file's tags | `file_set_tags` | `ws.set_tags(path, tags, if_revision="r2")` |
+| Make a copy of your own of a workspace, at a revision | (Python or the command; then each tool takes `workspace="pricing/run-42"`) | `ws.forks.create(name, revision=None)`, `ws.forks.get(name)`, `ws.forks.list()`, `ws.forks.delete(name)` |
 | Share with a role | `role_list`, `policy_get`, `policy_put` | a policy on `ws.arn`: the `mist` skill's `references/security.md` |
-| Remove a whole workspace with its history (an org admin; it cannot be undone; to tidy up, `file_delete` files instead, which `file_restore` undoes) | (Python or the command) | `ns.workspaces.delete(name)` |
+| Remove a whole workspace with its history (an org admin; it cannot be undone; to tidy up, `file_delete` files instead, which `file_restore` undoes). A workspace that has forks is removed after its forks, or with them by an org admin (`force=True`) | (Python or the command) | `ns.workspaces.delete(name)` |
 
 The tools `file_read`, `file_write`, `file_edit`, `file_batch`, `file_upload` and `file_download` carry a file's content.
 
 The `mist workspaces` commands manage workspaces: `mist workspaces create`, `mist workspaces get`, `mist workspaces list`,
-`mist workspaces changes` and `mist workspaces delete`.
+`mist workspaces changes` and `mist workspaces delete`; and a workspace's forks: `mist workspaces forks create`,
+`mist workspaces forks list`, `mist workspaces forks get` and `mist workspaces forks delete`. Each takes a fork's
+full name where it takes a workspace's (`mist workspaces changes pricing/run-42`).
 
 ## Open a reference when you need it
 
@@ -153,3 +334,4 @@ The `mist workspaces` commands manage workspaces: `mist workspaces create`, `mis
 - `references/batches.md`: several files must change together.
 - `references/history-and-restore.md`: you need what changed, an old version, or to undo a change or a delete.
 - `references/large-and-binary-files.md`: images, archives, files larger than about 100 KB, or local files.
+- `references/forks.md`: you need a copy of your own of a workspace: a sandbox, attempts to compare, a risky change, or to bring a fork's work back.

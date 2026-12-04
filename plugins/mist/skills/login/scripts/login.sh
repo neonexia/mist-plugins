@@ -4,7 +4,7 @@
 #   login.sh                             sign in again to the Mist signed in to before
 # The address is checked here before anything runs: https://, a host name, an optional :port, nothing else.
 set -u
-MIST_VERSION=0.1.0a2
+MIST_VERSION=0.1.0a3
 
 if [ $# -gt 1 ]; then
   echo "Give one address, for example: /mist:login https://mist.example.com"

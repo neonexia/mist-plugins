@@ -128,7 +128,8 @@ mist namespaces create --org acme team --policy file://team-policy.json --admin-
 ```
 
 - `Resource` is the thing or something in it. In a workspace, `.../file/*` is every file and `.../file/drafts/*` one
-  folder. `*` matches any characters.
+  folder; `.../claim/*` is every name an agent may claim (`ws.claim`) and `.../claim/tasks/*` the names under
+  `tasks/`. `*` matches any characters.
 - `Condition` limits a statement in time: `{"DateLessThan": {"mist:CurrentTime": "2026-12-31T00:00:00Z"}}`, or
   `DateGreaterThan`.
 - Name each action you grant. Making and deleting namespaces and deleting workspaces are an org admin's alone: an
@@ -138,7 +139,7 @@ The actions most used:
 
 | Thing | Read | Change |
 |---|---|---|
-| workspace | `mist:GetWorkspace`, `mist:ListFiles`, `mist:GetFile` | add `mist:PutFile`, `mist:DeleteFile` |
+| workspace | `mist:GetWorkspace`, `mist:ListFiles`, `mist:GetFile` | add `mist:PutFile`, `mist:DeleteFile`; `mist:CreateClaim` to claim work in it |
 | lake | `mist:GetLake`, `mist:GetTableData` | add `mist:PutTableData` |
 | namespace | `mist:GetNamespace`, `mist:ListWorkspaces`, `mist:ListLakes` | add `mist:CreateWorkspace`, `mist:CreateLake` |
 | any of them | `mist:GetResourcePolicy` | `mist:PutResourcePolicy`: may share it further |

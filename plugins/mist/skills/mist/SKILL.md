@@ -35,6 +35,9 @@ take. Each role from `role_list` has its `arn` too: the name a policy uses to sh
 - **A daily document intake handed from agent to agent:** take the day's invoices from a workspace's `inbox/`, write
   what you extracted and move each invoice to `done/` in one all-or-nothing change, so the next agent reads what
   changed since its last look.
+- **Several agents on one job:** an agent that splits a pricing analysis into tasks, the agents that each take a
+  task so that no two do the same one, and the agent that is told the moment each result is saved, all through one
+  workspace.
 - **Share with a role** (let `reviewers` read a workspace or a lake), and **go back** to an earlier revision of a
   file or an earlier snapshot of a table.
 
@@ -56,8 +59,12 @@ You reach workspaces in two ways:
 
 - the tools `workspace_*` and `file_*` (for example `file_list`, `file_get`, `file_read`, `file_write`);
 - Python: `ws = ns.workspaces.get("research")`, then `ws.read_text(path)` and `ws.write_text(path, text, if_absent=True)`.
+  In async code, `mist.aconnect(...)` in place of `mist.connect(...)` gives the same calls, awaited.
 
 Before your first workspace call, open the `mist-workspaces` skill. It has the rules and the calls.
+
+Where you run code, install the Python package once: `uv pip install mist-sdk` (or `pip install mist-sdk`). It brings
+`import mist` and the `mist` command.
 
 ## Lakes
 
@@ -77,5 +84,5 @@ sharing: share with the role your task names; `role_list` shows the org's roles.
 
 Every failed tool, `ns.` call or `mist` command tells you what to do next in its `next` field. Follow it. A refusal
 from your lake engine (DuckDB, PyIceberg) is in the engine's words: the `mist-lakes` skill says what to do. When `next` says `ask_person`, tell the person
-what the message says. Keep your sign-in and every secret out of what you print, save or send, and never ask a person
+what the message says. Where a message says to run `mist login <url>`, a person in Claude Code types `/mist:login <url>`. Keep your sign-in and every secret out of what you print, save or send, and never ask a person
 to paste one into the chat.
