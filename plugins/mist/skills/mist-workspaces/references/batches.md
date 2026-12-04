@@ -13,7 +13,7 @@ First take each file's own revision from `file_list`'s `files`. The top-level `r
 workspace's; do not use it.
 
 ```
-file_list(org="acme", namespace="analytics", workspace="research")
+file_list(namespace="analytics", workspace="research")
 ```
 
 ```json
@@ -28,7 +28,7 @@ file_list(org="acme", namespace="analytics", workspace="research")
 Rename the field `rate` to `rate_pct` in two files and delete `old.py`, as one change:
 
 ```
-file_batch(org="acme", namespace="analytics", workspace="research", message="rename rate to rate_pct", operations=[
+file_batch(namespace="analytics", workspace="research", message="rename rate to rate_pct", operations=[
     {"op": "write", "path": "config.yaml", "text": "rate_pct: 4\n", "if_revision": "r1"},
     {"op": "write", "path": "code.py", "text": "RATE = config['rate_pct']\n", "if_revision": "r1"},
     {"op": "delete", "path": "old.py", "if_revision": "r1"}])

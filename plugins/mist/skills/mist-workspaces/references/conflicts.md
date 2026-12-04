@@ -12,7 +12,7 @@ With `ws.read_text` and `ws.write_text` in place of `file_read` and `file_write`
 Agent A reads `notes.md` in the workspace `research`.
 
 ```
-file_read(org="acme", namespace="analytics", workspace="research", path="notes.md")
+file_read(namespace="analytics", workspace="research", path="notes.md")
 ```
 
 ```json
@@ -22,7 +22,7 @@ file_read(org="acme", namespace="analytics", workspace="research", path="notes.m
 Agent B saves `notes.md` now (it becomes r3). Then agent A saves, based on r2:
 
 ```
-file_write(org="acme", namespace="analytics", workspace="research", path="notes.md", text="# Notes\n- rate is 4%\n- source: Q3 report\n", if_revision="r2")
+file_write(namespace="analytics", workspace="research", path="notes.md", text="# Notes\n- rate is 4%\n- source: Q3 report\n", if_revision="r2")
 ```
 
 The result is an error. Nothing was saved:
@@ -44,7 +44,7 @@ The result is an error. Nothing was saved:
 Agent A reads again and gets B's text at r3:
 
 ```
-file_read(org="acme", namespace="analytics", workspace="research", path="notes.md")
+file_read(namespace="analytics", workspace="research", path="notes.md")
 ```
 
 ```json
@@ -54,7 +54,7 @@ file_read(org="acme", namespace="analytics", workspace="research", path="notes.m
 Agent A adds its line to B's text and saves based on r3:
 
 ```
-file_write(org="acme", namespace="analytics", workspace="research", path="notes.md", text="# Notes\n- rate is 5%\n- source: Q3 report\n", if_revision="r3")
+file_write(namespace="analytics", workspace="research", path="notes.md", text="# Notes\n- rate is 5%\n- source: Q3 report\n", if_revision="r3")
 ```
 
 ```json
@@ -84,7 +84,7 @@ read and its save. Prefer it when several agents add to or correct parts of the 
 and a save after someone else's is the conflict above.
 
 ```
-file_edit(org="acme", namespace="analytics", workspace="research", path="notes.md", old="rate is 4%", new="rate is 5%")
+file_edit(namespace="analytics", workspace="research", path="notes.md", old="rate is 4%", new="rate is 5%")
 ```
 
 The text in `old` must occur exactly once. If it does not occur exactly once, nothing is saved and the error is
@@ -96,7 +96,7 @@ more of the text around it.
 ```python
 import mist
 
-ns = mist.connect(org="acme", namespace="analytics")
+ns = mist.connect(namespace="analytics")
 ws = ns.workspaces.get("research")
 try:
     ws.write_text("notes.md", "# Notes\n- rate is 4%\n- source: Q3 report\n", if_revision="r2")

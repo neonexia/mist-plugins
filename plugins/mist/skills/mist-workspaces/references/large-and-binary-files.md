@@ -11,7 +11,7 @@ anything else, move the file between the workspace and a local file.
 end of this page do the same where you can run code.
 
 ```
-file_upload(org="acme", namespace="analytics", workspace="research", path="charts/q3.png", filename="/tmp/q3.png", if_absent=true)
+file_upload(namespace="analytics", workspace="research", path="charts/q3.png", filename="/tmp/q3.png", if_absent=true)
 ```
 
 ```json
@@ -19,7 +19,7 @@ file_upload(org="acme", namespace="analytics", workspace="research", path="chart
 ```
 
 ```
-file_download(org="acme", namespace="analytics", workspace="research", path="charts/q3.png", filename="/tmp/q3-copy.png")
+file_download(namespace="analytics", workspace="research", path="charts/q3.png", filename="/tmp/q3-copy.png")
 ```
 
 ```json
@@ -37,7 +37,7 @@ file_download(org="acme", namespace="analytics", workspace="research", path="cha
 To look at ten lines of a big text file, ask for those lines:
 
 ```
-file_read(org="acme", namespace="analytics", workspace="research", path="logs/run.log", lines=[1, 40])
+file_read(namespace="analytics", workspace="research", path="logs/run.log", lines=[1, 40])
 ```
 
 ```json

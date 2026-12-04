@@ -11,16 +11,16 @@ agents and people share across sessions and machines, with a revision history, a
 agent creates and works on with its own engine (DuckDB, PyIceberg or Polars).
 
 Your **org** is your company in Mist, with its people, agents and roles. A **namespace** is where a team's workspaces
-and lakes live; you work in one at a time. Every tool names the org and the namespace it works in (`org`,
-`namespace`): take them from your task, or ask the person.
+and lakes live; you work in one at a time. Every tool names the namespace it works in by its name
+(`namespace="analytics"`): take it from your task, or ask the person. The tools work in your own org; to work in
+another org, pass `org` too.
 
-To find your namespace, list the ones you can use in your org, then pass the one you pick as `namespace`. Each comes
-with its full name (`arn`), which names the org too, so you can leave `org` out:
+To find your namespace, list the ones you can use, then pass the name of the one you pick as `namespace`:
 
 ```
-namespace_list(org="acme")
+namespace_list()
 # {"url": "https://mist.acme.com", "namespaces": [{"name": "analytics", "arn": "arn:mist:mist::acme:namespace/analytics"}]}
-workspace_list(namespace="arn:mist:mist::acme:namespace/analytics")
+workspace_list(namespace="analytics")
 ```
 
 Every workspace and lake you list or make also comes with its `arn`: that is the name `policy_get` and `policy_put`

@@ -20,9 +20,9 @@ that file last changed.
 
 ## 1. Find or make the workspace
 
-Every tool names the org and the namespace the workspace is in (`org`, `namespace`): take them from your task, or ask
-the person. Not told which namespace? `namespace_list(org="acme")` lists the ones you can use, each with its full name
-(`arn`); pass that as `namespace` and leave `org` out: `workspace_list(namespace="arn:mist:mist::acme:namespace/analytics")`.
+Every tool names the namespace the workspace is in, by its name (`namespace="analytics"`): take it from your task, or
+ask the person. Not told which namespace? `namespace_list()` lists the ones you can use; pass the name of the one you
+pick: `workspace_list(namespace="analytics")`. The tools work in your own org; to work in another, pass `org` too.
 Each workspace listed or made has its own `arn`, the name `policy_get` takes to share it.
 
 Not told which workspace? Call `workspace_list`: each workspace's `description` and `tags` say what it is for. Ask the
@@ -33,11 +33,11 @@ otherwise list and ask. A name that exists already is `EntityAlreadyExists`: use
 **Always give a new workspace a description and tags**, so other agents can tell what it is for:
 
 ```
-workspace_create(org="acme", namespace="analytics", name="research", description="Q3 market notes", tags={"team": "research"})
+workspace_create(namespace="analytics", name="research", description="Q3 market notes", tags={"team": "research"})
 ```
 
 In Python: `ns.workspaces.create(name, description="Q3 market notes", tags={"team": "research"})`. On the command line:
-`mist workspaces create NAME --org acme --namespace analytics --description "Q3 market notes" --tag team=research`.
+`mist workspaces create NAME --namespace analytics --description "Q3 market notes" --tag team=research`.
 
 ## 2. Save and read files: every write names what it is based on
 
@@ -55,9 +55,9 @@ The top-level `revision` of `file_list` and `workspace_changes`, and each worksp
 notes.md based on r2 works while the workspace is at r9, if nobody changed notes.md since r2.
 
 ```
-file_write(org="acme", namespace="analytics", workspace="research", path="notes.md", text="# Notes\n", if_absent=true)
-file_read(org="acme", namespace="analytics", workspace="research", path="notes.md", lines=[1, 40])
-file_edit(org="acme", namespace="analytics", workspace="research", path="notes.md", old="rate is 4%", new="rate is 5%")
+file_write(namespace="analytics", workspace="research", path="notes.md", text="# Notes\n", if_absent=true)
+file_read(namespace="analytics", workspace="research", path="notes.md", lines=[1, 40])
+file_edit(namespace="analytics", workspace="research", path="notes.md", old="rate is 4%", new="rate is 5%")
 ```
 
 `file_edit` changes one exact passage (`old` must occur once) in the newest text and saves on the revision it read
@@ -91,8 +91,8 @@ The same call sent again unchanged conflicts again; always redo the change first
 
 ## 4. Pick up someone's work
 
-1. `file_list(org="acme", namespace="analytics", workspace="research")`: the files and each file's revision.
-2. `workspace_changes(org="acme", namespace="analytics", workspace="research")`: who changed what, oldest first, so the newest is at the end.
+1. `file_list(namespace="analytics", workspace="research")`: the files and each file's revision.
+2. `workspace_changes(namespace="analytics", workspace="research")`: who changed what, oldest first, so the newest is at the end.
 3. Read the files those changes name (`file_read`, or `ws.read_text`).
 
 ## 5. Work with other agents: which call when
@@ -142,7 +142,7 @@ import asyncio
 import mist
 
 async def wait_for_work():
-    async with mist.aconnect(org="acme", namespace="analytics") as ns:
+    async with mist.aconnect(namespace="analytics") as ns:
         ws = await ns.workspaces.get("research")
         last = ws.revision                         # wait for what is saved after now
         async for event in ws.subscribe(prefix="results/", since=last, timeout=600):
@@ -161,7 +161,7 @@ asyncio.run(wait_for_work())
   workspace was deleted, your access was removed).
 - In code that is not async, the same loop is `for event in ws.subscribe(prefix="results/", since=last, timeout=600):`
   after `ns = mist.connect(...)` and `ws = ns.workspaces.get("research")`.
-- With the tools alone, look again with `workspace_changes(org="acme", namespace="analytics", workspace="research", since="r12")`,
+- With the tools alone, look again with `workspace_changes(namespace="analytics", workspace="research", since="r12")`,
   passing the last revision you saw.
 
 ## 7. Take a piece of work so that no other agent does it too
@@ -173,7 +173,7 @@ the agents agree on: the path of the file that describes the work, or a task's n
 ```python
 import mist
 
-ns = mist.connect(org="acme", namespace="analytics")
+ns = mist.connect(namespace="analytics")
 ws = ns.workspaces.get("research")
 
 page = ws.list(prefix="tasks/")                         # the work waiting, a page at a time
@@ -231,7 +231,7 @@ The words you may arrive with:
 ```python
 import mist
 
-ns = mist.connect(org="acme", namespace="analytics")
+ns = mist.connect(namespace="analytics")
 ws = ns.workspaces.get("pricing")
 
 fork = ws.forks.create("run-42", revision=ws.revision)    # pricing's files as they are at that revision
@@ -292,7 +292,7 @@ person to paste one into the chat.
 
 ## The calls
 
-Each call as the tool and as the Python call. In Python, `ns = mist.connect(org="acme", namespace="analytics")` and `ws = ns.workspaces.get("research")`.
+Each call as the tool and as the Python call. In Python, `ns = mist.connect(namespace="analytics")` and `ws = ns.workspaces.get("research")`.
 Where you run code, install the Python package once: `uv pip install mist-sdk` (or `pip install mist-sdk`). It brings
 `import mist` and the `mist` command.
 

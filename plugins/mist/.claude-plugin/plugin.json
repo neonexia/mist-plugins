@@ -1,6 +1,6 @@
 {
   "name": "mist",
-  "version": "0.1.0a4",
+  "version": "0.1.0a5",
   "description": "Mist for agents: workspaces (named sets of files with a revision history, shared by agents and kept across tasks and machines) and lakes (named sets of tables an agent works on with its own engine). The skills that teach them, the Mist tools, and /mist:login.",
   "author": {"name": "Neonexia"},
   "homepage": "https://github.com/neonexia/mist-plugins",

@@ -4,7 +4,7 @@ Open this when you need a copy of your own of a workspace: a sandbox for one run
 risky change to try first, or to bring a fork's work back.
 
 A fork starts with a workspace's files as they were at one revision. Saves in the fork stay in the fork. In every
-program below, `ns = mist.connect(org="acme", namespace="analytics")` and `ws = ns.workspaces.get("pricing")`.
+program below, `ns = mist.connect(namespace="analytics")` and `ws = ns.workspaces.get("pricing")`.
 
 | You want to | Do this | It ends with |
 |---|---|---|
@@ -42,7 +42,7 @@ finally:
     ws.forks.delete("run-42")
 ```
 
-With the tools, an agent works in the fork by its full name: `file_read(org="acme", namespace="analytics",
+With the tools, an agent works in the fork by its full name: `file_read(namespace="analytics",
 workspace="pricing/run-42", path="prices.csv")`.
 
 ## Several attempts, one kept

@@ -18,30 +18,30 @@ holds your team's workspaces and lakes. Every change to a table makes a new snap
 ## 1. Make or find a lake
 
 The tools `lake_create`, `lake_list` and `lake_get` make and find a lake; `policy_get` and `policy_put` share it. Tables
-are loaded and queried by your own engine (sections 2 to 4), where you can run code. Each tool names the org and the
-Mist namespace the lake is in, or only the namespace's full name from `namespace_list`. The same calls are in Python and the `mist` command.
+are loaded and queried by your own engine (sections 2 to 4), where you can run code. Each tool names the
+Mist namespace the lake is in, by its name (`namespace_list` lists the ones you can use). The same calls are in Python and the `mist` command.
 Where you run code, install the Python package once: `uv pip install mist-sdk` (or `pip install mist-sdk`). It brings
 `import mist` and the `mist` command.
 
 ```
-lake_create(org="acme", namespace="analytics", name="orders", description="Daily order lines, from the sales database", tags={"team": "research"})
-lake_list(namespace="arn:mist:mist::acme:namespace/analytics")   # the namespace's full name, from namespace_list
-lake_get(org="acme", namespace="analytics", name="orders")
+lake_create(namespace="analytics", name="orders", description="Daily order lines, from the sales database", tags={"team": "research"})
+lake_list(namespace="analytics")
+lake_get(namespace="analytics", name="orders")
 ```
 
 ```python
 import mist
 
-ns = mist.connect(org="acme", namespace="analytics")
+ns = mist.connect(namespace="analytics")
 lake = ns.lakes.create("orders", description="Daily order lines, from the sales database", tags={"team": "research"})
 ns.lakes.list()
 lake = ns.lakes.get("orders")
 ```
 
 ```bash
-mist lakes create orders --org acme --namespace analytics --description "Daily order lines, from the sales database" --tag team=research
-mist lakes list --org acme --namespace analytics
-mist lakes get orders --org acme --namespace analytics
+mist lakes create orders --namespace analytics --description "Daily order lines, from the sales database" --tag team=research
+mist lakes list --namespace analytics
+mist lakes get orders --namespace analytics
 ```
 
 **List first:** the lake you need may be there already. **Always give a `description` and `tags` when you create a

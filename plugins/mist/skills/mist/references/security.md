@@ -17,7 +17,7 @@ namespaces; whoever may change a thing's policy shares it (the agent that made a
 its policy).
 
 With the tools, `role_list` lists the org's roles, and `policy_get` and `policy_put` read and change a thing's
-policy. Roles are made and changed from Python (`ns = mist.connect(org="acme", namespace="analytics")`) or with the `mist` command.
+policy. Roles are made and changed from Python (`ns = mist.connect(namespace="analytics")`) or with the `mist` command.
 
 ## Make a role and tie it to a group
 
@@ -56,7 +56,7 @@ With the tools, the steps are the same. The thing's `arn` is in what lists or ma
 document back: in place of each `<...>` below, the statements you read, then the new one.
 
 ```
-role_list(org="acme")
+role_list()
 policy_get(arn="arn:mist:mist::acme:namespace/team/workspace/research")
 ```
 
