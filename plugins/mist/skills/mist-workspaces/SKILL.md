@@ -1,6 +1,6 @@
 ---
 name: mist-workspaces
-description: Keep files in a Mist workspace and share them with other agents, across tasks, sessions and machines, with a revision history. Use it to save, read and change files, to hand work to another agent or a later session, to wait for another agent's work, to share out work among several agents so that no two do the same piece, to see who changed what, to go back to an earlier revision or undo a delete, to work in a copy of your own of a workspace (a fork: a sandbox for one run, several attempts to compare, a risky change to try first), and to share a workspace with a role. Use it before any file_* or workspace_* tool, ns.workspaces in Python, or the mist workspaces commands.
+description: Keep files in a Mist workspace and share them with other agents, across tasks, sessions and machines, with a revision history. Use it to save, read and change files, to hand work to another agent or a later session, to wait for another agent's work, to share out work among several agents so that no two do the same piece, to see who changed what, to go back to an earlier revision or undo a delete, to work in a fork, a copy of your own of a workspace (a sandbox for one run, several attempts to compare, a risky change to try first), and to share a workspace with a role. Use it before any file_* or workspace_* tool, ns.workspaces in Python, or the mist workspaces commands.
 ---
 
 # Mist workspaces

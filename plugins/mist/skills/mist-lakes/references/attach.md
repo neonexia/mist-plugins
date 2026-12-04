@@ -19,7 +19,7 @@ import os
 import duckdb
 
 con = duckdb.connect()
-con.execute("INSTALL iceberg; INSTALL httpfs; LOAD iceberg; LOAD httpfs")
+con.execute("INSTALL iceberg; INSTALL httpfs; INSTALL avro; LOAD iceberg; LOAD httpfs")
 token_file = (os.environ.get("MIST_IDENTITY_TOKEN_FILE") or os.environ.get("AWS_WEB_IDENTITY_TOKEN_FILE")
               or os.path.expanduser("~/.mist/identity-token"))
 token = open(token_file).read().strip()
