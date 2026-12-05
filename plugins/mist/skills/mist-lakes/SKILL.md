@@ -76,8 +76,9 @@ Deleted rows and changed tables stay readable in earlier snapshots: list them an
 ## 5. Share the lake
 
 Sharing is a policy on the lake's `arn` (`lake.arn`, or `arn` in `lake_get` and `mist lakes get <name>`): read it with
-`policy_get`, add a statement, write it with `policy_put`. The steps to copy are in the `mist` skill's
-`references/security.md`.
+`policy_get`, add a statement, write it with `policy_put`. A statement gives the whole lake (`<arn>` and
+`<arn>/table/*`), one schema (`<arn>/table/<schema>/*`) or one table (`<arn>/table/<schema>/<table>`). The steps to
+copy are in the `mist` skill's `references/security.md`.
 
 ## Rules for correct results
 

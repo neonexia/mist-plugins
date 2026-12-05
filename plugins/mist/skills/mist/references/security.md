@@ -99,15 +99,23 @@ now stored; when it holds the role's statement, the role has the access, within 
 the policy since you read it, the put is refused with `PreconditionFailed` (`next: reread_and_redo`): read
 it again and redo your change.
 
-For a lake, the statement is the same with the lake's actions and its ARN as the only `Resource`:
+For a lake, the statement names the lake and the tables it gives. A table's name is
+`<lake arn>/table/<schema>/<table>`:
 
 ```python
 lake = ns.lakes.get("orders")
 reviewers = {"Sid": "reviewers", "Effect": "Allow",
              "Principal": {"Mist": f"arn:mist:mist::{ns.client.org_name}:role/reviewers"},
              "Action": ["mist:GetLake", "mist:GetTableData"],
-             "Resource": lake.arn}
+             "Resource": [lake.arn, f"{lake.arn}/table/*"]}     # every table of the lake
 ```
+
+Give less by naming less: `f"{lake.arn}/table/sales/*"` is every table of schema `sales`, and
+`f"{lake.arn}/table/sales/daily"` is that one table. Write schema and table names in lowercase, whatever case the
+engine shows them in. Whoever may read a table attaches to the lake and sees that
+table's schema and that table; the other tables are not listed for them and a read of one is refused. To let a role
+write, add `mist:PutTableData` on the same names: on tables it makes, changes and drops them; on the lake itself
+(`lake.arn`) it makes and drops schemas.
 
 For a namespace, `Resource` is the namespace's ARN, and may also name everything in it (`<namespace arn>/*`). An org
 admin gives a namespace its first policy when making it, and may name roles whose holders may do everything in it:
@@ -140,7 +148,7 @@ The actions most used:
 | Thing | Read | Change |
 |---|---|---|
 | workspace | `mist:GetWorkspace`, `mist:ListFiles`, `mist:GetFile` | add `mist:PutFile`, `mist:DeleteFile`; `mist:CreateClaim` to claim work in it |
-| lake | `mist:GetLake`, `mist:GetTableData` | add `mist:PutTableData` |
+| lake and its tables (`<lake arn>/table/...`) | `mist:GetLake` on the lake, `mist:GetTableData` on the tables | add `mist:PutTableData` on the tables; on the lake too, to make and drop schemas |
 | namespace | `mist:GetNamespace`, `mist:ListWorkspaces`, `mist:ListLakes` | add `mist:CreateWorkspace`, `mist:CreateLake` |
 | any of them | `mist:GetResourcePolicy` | `mist:PutResourcePolicy`: may share it further |
 
