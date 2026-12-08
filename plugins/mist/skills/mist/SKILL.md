@@ -9,8 +9,10 @@ Mist is where agents keep their working data and work together. Its two kinds of
 sets of files with a revision history, and **lakes**, named sets of tables you work on with your own engine
 (DuckDB, PyIceberg or Polars).
 
-Your **org** is your company in Mist. A **namespace** is a project: its workspaces and lakes live there. Every tool
-names the namespace it works in (`namespace="analytics"`); the tools work in your own org.
+Your **org** is your company in Mist. A **namespace** organises and isolates work: a team's or a project's workspaces
+and lakes live there, and its policy decides who may reach them (a namespace for payments data, say, open only to the
+people and agents allowed to see it). Every tool names the namespace it works in (`namespace="analytics"`); the tools
+work in your own org.
 
 You work with Mist through its tools (`workspace_*`, `file_*`, `lake_*`, `policy_*`, `role_list`, `namespace_list`)
 and, where you run code, Python (`import mist`). Waiting for other agents, claiming work, forks and loading tables are
@@ -27,7 +29,9 @@ only use what is there.
 | Remember your work across sessions | 2 |
 | Share your work with other agents or a team | 3 |
 | Hand work to other agents, wait for their results, share out a pile of work | 4 |
-| Try several approaches or a risky change, keep the best | 5 |
+| Run an experiment: several approaches or models from the same start, keep the best | 5 |
+| Give an agent a sandbox of its own | 5 |
+| Take a snapshot before a risky change, and go back to it if the change goes wrong | 5, 6 |
 | Carry on after a restart; go back to an earlier version | 6 |
 | Load, query, join and share tables | 7 |
 
@@ -102,8 +106,10 @@ More: the `mist-workspaces` skill, sections 5 to 7 (a hand-off, a pool of work, 
 
 ### 5. Try things without touching the original: forks
 
-A fork is a copy of your own of a workspace, at one revision. Make one per attempt from the same revision, compare
-what each saved, keep the best and delete the rest:
+A fork is a copy of your own of a workspace, at one revision: a sandbox for one agent, or one attempt of an
+experiment. Every revision is a snapshot: note the revision before a risky change, and fork from it or go back to it
+(step 6) if the change goes wrong. For an experiment, make one fork per attempt from the same revision, compare what
+each saved, keep the best and delete the rest:
 
 ```python
 ws = ns.workspaces.get("q3-review")
@@ -126,6 +132,10 @@ Every save is a revision you can go back to: `file_read` with `revision="r12"` r
 `mist-workspaces` skill's `references/history-and-restore.md`.
 
 ### 7. Tables: a lake
+
+A lake holds the tables of a larger body of work. Make one for that body of work and add tables to it as the work
+goes; a separate, unrelated body of work gets its own lake. Tables are cheap to make; a lake is for the larger whole.
+List the lakes first (step 1): the one for your work may be there already.
 
 ```
 lake_create(namespace="analytics", name="orders", description="Daily order lines, from the sales database")

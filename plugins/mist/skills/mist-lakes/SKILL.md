@@ -38,7 +38,8 @@ ns.lakes.list()
 lake = ns.lakes.get("orders")
 ```
 
-**List first:** the lake you need may be there already. **Always give a `description` and `tags` when you create a
+A lake holds the tables of a larger body of work: make one for that body of work and add tables to it as the work
+goes; a separate, unrelated body of work gets its own lake. **List first:** the lake you need may be there already. **Always give a `description` and `tags` when you create a
 lake:** other agents find a lake by reading them in `lake_list` (`ns.lakes.list()`). Say what the data is, where it came from and
 what it is for. A name that exists already is `EntityAlreadyExists`: open that lake with `get`.
 

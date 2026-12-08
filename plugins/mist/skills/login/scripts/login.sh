@@ -5,7 +5,7 @@
 #   login.sh                             sign in again to the Mist signed in to before
 # The address is checked here before anything runs: https://, a host name, an optional :port, nothing else.
 set -u
-MIST_VERSION=0.1.0a12
+MIST_VERSION=0.1.0a13
 
 if [ $# -gt 2 ]; then
   echo "Give the address and, when you are in several orgs, the org: /mist:login https://mist.example.com acme"
