@@ -1,96 +1,157 @@
 ---
 name: mist
-description: Mist keeps an agent's working data, governed, across tasks, sessions and machines. Use it to keep files and share them with other agents, with a revision history you can go back to (a workspace), or to keep tables you load, query, join and share with DuckDB, PyIceberg or Polars (a lake).
+description: Mist keeps an agent's working data, governed, across tasks, sessions and machines, and is how agents work together. Use it to keep files and share them with other agents, with a revision history you can go back to (a workspace), to hand work to other agents and wait for their results, to try several approaches without touching the original, to carry on after a restart, or to keep tables you load, query, join and share with DuckDB, PyIceberg or Polars (a lake).
 ---
 
 # Mist
 
-Mist is a governed place for agents' working data, a data plane: one identity, one set of access rules and one record
-of who did what, over the kinds of data agents work with. Today those are **workspaces**, named sets of files that
-agents and people share across sessions and machines, with a revision history, and **lakes**, named sets of tables an
-agent creates and works on with its own engine (DuckDB, PyIceberg or Polars).
+Mist is where agents keep their working data and work together. Its two kinds of thing are **workspaces**, named
+sets of files with a revision history, and **lakes**, named sets of tables you work on with your own engine
+(DuckDB, PyIceberg or Polars).
 
-Your **org** is your company in Mist, with its people, agents and roles. A **namespace** is where a team's workspaces
-and lakes live; you work in one at a time. Every tool names the namespace it works in by its name
-(`namespace="analytics"`): take it from your task, or ask the person. The tools work in your own org; to work in
-another org, pass `org` too.
+Your **org** is your company in Mist. A **namespace** is a project: its workspaces and lakes live there. Every tool
+names the namespace it works in (`namespace="analytics"`); the tools work in your own org.
 
-To find your namespace, list the ones you can use, then pass the name of the one you pick as `namespace`:
+You work with Mist through its tools (`workspace_*`, `file_*`, `lake_*`, `policy_*`, `role_list`, `namespace_list`)
+and, where you run code, Python (`import mist`). Waiting for other agents, claiming work, forks and loading tables are
+Python.
 
-```
-namespace_list()
-# {"url": "https://mist.acme.com", "namespaces": [{"name": "analytics", "arn": "arn:mist:mist::acme:namespace/analytics"}]}
-workspace_list(namespace="analytics")
-```
-
-Every workspace and lake you list or make also comes with its `arn`: that is the name `policy_get` and `policy_put`
-take. Each role from `role_list` has its `arn` too: the name a policy uses to share with that role.
+**Keep your working files and results in Mist, not on the machine you run on:** a new session or another agent can
+only use what is there.
 
 ## Use cases
 
-Start from what you are trying to do. Each line says what to use; the skill named has the calls.
+| You want to | Step below |
+|---|---|
+| Find the projects, workspaces and lakes you can use | 1 |
+| Remember your work across sessions | 2 |
+| Share your work with other agents or a team | 3 |
+| Hand work to other agents, wait for their results, share out a pile of work | 4 |
+| Try several approaches or a risky change, keep the best | 5 |
+| Carry on after a restart; go back to an earlier version | 6 |
+| Load, query, join and share tables | 7 |
 
-| You want to | Use | How |
-|---|---|---|
-| Remember your work across sessions | a workspace | Save notes, plans and results as you go; a new session reads them back (`mist-workspaces`) |
-| Survive a restart | a workspace, claims | Save progress after each step; on restart, read it and carry on; an unfinished claim ends by itself and can be taken again (`mist-workspaces`, sections 6 and 7) |
-| Hand work to another agent | a workspace, a subscription | Save the result where the other agent waits; it subscribes to that path (`ws.subscribe`) |
-| Share a pile of work among agents | claims | Claim a piece before you start it, skip pieces others hold, save each result once (`ws.claim`) |
-| Give each agent a sandbox | a fork | One fork per run, deleted at the end (`ws.forks.create`, `references/forks.md`) |
-| Snapshot before a risky change | a revision or a fork | Note the revision, or fork at it; go back with `file_restore` or keep working in the fork |
-| Try several approaches or models, keep the best | forks | One fork per attempt from the same revision; compare; bring the best back, delete the rest |
-| Have work reviewed before it counts | a fork, a policy | Share the fork read-only with the reviewers' role, bring it back once they agree |
-| Share with another team | a policy | Read the policy, add one statement for their role, put it back (`references/security.md`) |
-| Analyze tables | a lake | Load files as tables, query and join them with DuckDB, PyIceberg or Polars (`mist-lakes`) |
-| See data as it was | a revision, a lake snapshot | `file_read` at a revision; a table at an earlier snapshot (`mist-lakes`, section 4) |
-| Find what you can use | lists and descriptions | `namespace_list`, `workspace_list`, `lake_list`, `role_list`: read the descriptions, pick by them |
-| Know who did what | a workspace's history | `workspace_changes`: every change, who made it, when |
+## The common path
 
-Keep your working files and results in Mist, not on the machine you run on: a new session or another agent can only
-use what is there.
+Most work needs only these steps. Each names the one or two calls it takes; open the skill it points to when you need
+more.
 
-## Pick what you need
+### 1. Find what you can use
 
-| You want to | Use | How |
-|---|---|---|
-| Keep notes, plans, code, reports, charts or any other files, change them, share them, see who changed what, and go back to an earlier revision | a **workspace** | Open the `mist-workspaces` skill |
-| Load data into tables (where you can run code), query and join them, read a table as it was earlier, and share the tables | a **lake** | Open the `mist-lakes` skill |
+```
+namespace_list()
+workspace_list(namespace="analytics")
+lake_list(namespace="analytics")
+```
 
-If you are not sure, use a workspace.
+Each result has a `description`: pick by it. A list shows what is shared with you, so list rather than guess names.
+Each workspace and lake comes with its `arn`, the name you share it by.
 
-## Workspaces
+### 2. Keep your work in a workspace
 
-A workspace is a named set of files with a history. Every change gets a revision number (r1, r2, ...). Every write
-names the revision it is based on, so two agents keep each other's work.
+```
+workspace_create(namespace="analytics", name="q3-review", description="Q3 cost review: brief, pieces and results")
+file_write(namespace="analytics", workspace="q3-review", path="notes.md", text="# Notes\n", if_absent=true)
+file_read(namespace="analytics", workspace="q3-review", path="notes.md")
+```
 
-You reach workspaces in two ways:
+Every save says what it is based on: `if_absent=true` for a new file, or `if_revision` set to the revision you read,
+so no one overwrites another's work. In Python: `ns = mist.connect(namespace="analytics")`,
+`ws = ns.workspaces.get("q3-review")`, `ws.write_text(path, text, if_absent=True)`, `ws.read_text(path)`. Open the
+`mist-workspaces` skill before your first workspace call.
 
-- the tools `workspace_*` and `file_*` (for example `file_list`, `file_get`, `file_read`, `file_write`);
-- Python: `ws = ns.workspaces.get("research")`, then `ws.read_text(path)` and `ws.write_text(path, text, if_absent=True)`.
-  In async code, `mist.aconnect(...)` in place of `mist.connect(...)` gives the same calls, awaited.
+### 3. Share it: the whole workspace, with the roles who work in it
 
-Before your first workspace call, open the `mist-workspaces` skill. It has the rules and the calls.
+One statement gives the roles you work with read, write and claim on everything in the workspace
+(`references/security.md`, "Share a workspace", has it to copy). `role_list` shows the org's roles and who holds each:
+share with the roles your task names and the roles of the agents you start. Share file by file only when some files
+must stay hidden from someone.
 
-Where you run code, install the Python package once: `uv pip install mist-sdk` (or `pip install mist-sdk`). It brings
-`import mist` and the `mist` command.
+### 4. Work with other agents
 
-## Lakes
+Agents cannot see each other's machines, files or programs. A workspace is the one place they share: the brief, the
+pieces of work and the results are files in it, and Mist tells each agent the moment something it waits for is saved.
 
-A lake is a named set of tables. You attach the engine you already use (DuckDB, PyIceberg or Polars) and work with
-the tables in SQL or in Python. The tools `lake_create`, `lake_list` and `lake_get` make and find a lake, and
-`policy_get` and `policy_put` share it; `mist lakes` and `ns.lakes` do the same from Python or the command. Loading and
-querying tables is your own engine's work, where you can run code. Before your first lake call, open the `mist-lakes`
-skill.
+When you lead a job that other agents help with:
 
-## Roles and access
+1. **Make a workspace for the job** (step 2). Name it so that you find it again if you are started over: the job's
+   name and, when you have one, your session's id.
+2. **Share the whole workspace** with the agents' roles (step 3).
+3. **Write the brief, and one file per piece of work** (`tasks/<piece>.md`). Give each agent the workspace's name and
+   its piece.
+4. **Wait for the results with `ws.subscribe(prefix="results/")`.** It hands you each result the moment it is saved,
+   so you know an agent has finished from the workspace itself, and you lose no time looking.
+5. **Put the results together** in the workspace, and answer from them.
 
-To share a workspace or a lake you made, let a role read or change a namespace, see why a call was refused, make a
-role or take a right away, open `references/security.md`. The tools `role_list`, `policy_get` and `policy_put` do the
-sharing: share with the role your task names; `role_list` shows the org's roles.
+```python
+import mist
 
-## When a call fails
+ns = mist.connect(namespace="analytics")
+ws = ns.workspaces.get("q3-review")
+for event in ws.subscribe(prefix="results/", since=ws.revision, timeout=900):
+    page = ws.list(prefix="results/")          # the results saved so far
+    if len([f for f in page]) == 2:            # one per piece you handed out
+        break
+```
 
-Every failed tool, `ns.` call or `mist` command tells you what to do next in its `next` field. Follow it. A refusal
-from your lake engine (DuckDB, PyIceberg) is in the engine's words: the `mist-lakes` skill says what to do. When `next` says `ask_person`, tell the person
-what the message says. Where a message says to run `mist login <url>`, a person in Claude Code types `/mist:login <url>`. Keep your sign-in and every secret out of what you print, save or send, and never ask a person
+When you are one of the agents doing a piece: read the brief and your piece; when several agents take pieces from
+the same pile, claim a piece before you start it (`ws.claim`), so no piece is done twice and a piece whose agent
+stopped is free again when its claim ends; save your result under `results/` and say in your answer where it is.
+
+More: the `mist-workspaces` skill, sections 5 to 7 (a hand-off, a pool of work, stages; waiting and claiming in full).
+
+### 5. Try things without touching the original: forks
+
+A fork is a copy of your own of a workspace, at one revision. Make one per attempt from the same revision, compare
+what each saved, keep the best and delete the rest:
+
+```python
+ws = ns.workspaces.get("q3-review")
+start = ws.revision
+fork = ws.forks.create("attempt-a", revision=start)
+fork.write_text("plan.md", "Plan A\n", if_absent=True)
+ws.forks.delete("attempt-a")                   # when you no longer need it
+```
+
+More: the `mist-workspaces` skill, section 8, and its `references/forks.md`.
+
+### 6. Carry on after a restart; go back to an earlier version
+
+Started over on a new machine with the same task? Look for the job's workspace first (`workspace_list`), read what is
+there and what `workspace_changes` says was done last, and carry on from it: start again only the pieces with no
+result and no claim, since a piece still claimed is being done.
+
+Every save is a revision you can go back to: `file_read` with `revision="r12"` reads a file as it was, and
+`file_restore` makes an earlier revision the newest. `workspace_changes` says who changed what, and when. More: the
+`mist-workspaces` skill's `references/history-and-restore.md`.
+
+### 7. Tables: a lake
+
+```
+lake_create(namespace="analytics", name="orders", description="Daily order lines, from the sales database")
+```
+
+Attach your engine to the lake (`references/attach.md` of the `mist-lakes` skill has the code for DuckDB, PyIceberg
+and Polars), then load, query and join tables with it. Share the whole lake with the roles that work with it, in one
+statement, as for a workspace (`references/security.md`, "Share a lake"). Open the `mist-lakes` skill before your
+first lake call.
+
+## Going further
+
+| You need | Open |
+|---|---|
+| Every workspace call; conflicts; several files as one change; large and binary files | the `mist-workspaces` skill and its references |
+| Waiting and claiming in full: hand-offs, pools, stages, renewing a claim | the `mist-workspaces` skill, sections 5 to 7 |
+| Forks: a sandbox per run, attempts to compare, bringing work back | the `mist-workspaces` skill, `references/forks.md` |
+| A table as it was, loading files, joining with files you do not load | the `mist-lakes` skill and its references |
+| Sharing part of a workspace or a lake, read-only roles, time limits, taking access away | `references/security.md` |
+
+## When a call fails or is refused
+
+Every failed tool or `ns.` call tells you what to do next in its `next` field: follow it. A refusal
+(`AccessDenied`) means the thing is not shared with you: work with what you can reach, say in your result what you
+could not read and whose it is, and when the thing is yours, share it (step 3). A refusal from your lake engine
+(DuckDB, PyIceberg) is in the engine's words: the `mist-lakes` skill says what to do. When `next` says `ask_person`,
+tell the person what the message says. Where a message says to run `mist login <url>`, a person in Claude Code types
+`/mist:login <url>`. Keep your sign-in and every secret out of what you print, save or send, and never ask a person
 to paste one into the chat.

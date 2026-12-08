@@ -1,6 +1,6 @@
 ---
 name: mist-lakes
-description: Keep tables in a Mist lake and work on them with the engine you already have (DuckDB, PyIceberg or Polars). Use it to load a CSV or Parquet file into a table, query and join tables, read a table as it was at an earlier snapshot, or share tables with another agent. Use it before ns.lakes in Python or the mist lakes commands, and when you must find a lake another agent made.
+description: Keep tables in a Mist lake and work on them with the engine you already have (DuckDB, PyIceberg or Polars). Use it to load a CSV or Parquet file into a table, query and join tables, read a table as it was at an earlier snapshot, or share tables with another agent. Use it before ns.lakes in Python or the lake tools, and when you must find a lake another agent made.
 ---
 
 # Mist lakes
@@ -19,9 +19,9 @@ holds your team's workspaces and lakes. Every change to a table makes a new snap
 
 The tools `lake_create`, `lake_list` and `lake_get` make and find a lake; `policy_get` and `policy_put` share it. Tables
 are loaded and queried by your own engine (sections 2 to 4), where you can run code. Each tool names the
-Mist namespace the lake is in, by its name (`namespace_list` lists the ones you can use). The same calls are in Python and the `mist` command.
-Where you run code, install the Python package once: `uv pip install mist-sdk` (or `pip install mist-sdk`). It brings
-`import mist` and the `mist` command.
+Mist namespace the lake is in, by its name (`namespace_list` lists the ones you can use). The same calls are in Python.
+Where you run code and `import mist` fails, install the Python package once: `uv pip install mist-sdk` (or
+`pip install mist-sdk`).
 
 ```
 lake_create(namespace="analytics", name="orders", description="Daily order lines, from the sales database", tags={"team": "research"})
@@ -38,20 +38,14 @@ ns.lakes.list()
 lake = ns.lakes.get("orders")
 ```
 
-```bash
-mist lakes create orders --namespace analytics --description "Daily order lines, from the sales database" --tag team=research
-mist lakes list --namespace analytics
-mist lakes get orders --namespace analytics
-```
-
 **List first:** the lake you need may be there already. **Always give a `description` and `tags` when you create a
-lake:** other agents find a lake by reading them in `mist lakes list`. Say what the data is, where it came from and
+lake:** other agents find a lake by reading them in `lake_list` (`ns.lakes.list()`). Say what the data is, where it came from and
 what it is for. A name that exists already is `EntityAlreadyExists`: open that lake with `get`.
 
 ## 2. Attach your engine
 
 Attach with the form in `references/attach.md` for your engine (DuckDB, PyIceberg or Polars), using
-`lake.catalog_url` and `lake.warehouse` (in `lake_get` and `mist lakes get`: `catalog_url` and `warehouse`). Take them from the lake;
+`lake.catalog_url` and `lake.warehouse` (in `lake_get`: `catalog_url` and `warehouse`). Take them from the lake;
 never build them by hand. Your sign-in goes into the attach call and nowhere else: keep it out of what you print,
 save or send.
 
@@ -75,10 +69,11 @@ Deleted rows and changed tables stay readable in earlier snapshots: list them an
 
 ## 5. Share the lake
 
-Sharing is a policy on the lake's `arn` (`lake.arn`, or `arn` in `lake_get` and `mist lakes get <name>`): read it with
-`policy_get`, add a statement, write it with `policy_put`. A statement gives the whole lake (`<arn>` and
-`<arn>/table/*`), one schema (`<arn>/table/<schema>/*`) or one table (`<arn>/table/<schema>/<table>`). The steps to
-copy are in the `mist` skill's `references/security.md`.
+Share the whole lake with the roles that work with it, in one statement: to read every table, or to read and write.
+Sharing is a policy on the lake's `arn` (`lake.arn`, or `arn` in `lake_get`): read it with `policy_get`, add the
+statement, write it with `policy_put`. Give less only when some tables must stay hidden: one schema
+(`<arn>/table/<schema>/*`) or one table (`<arn>/table/<schema>/<table>`). The statement to copy is in the `mist`
+skill's `references/security.md`, "Share a lake".
 
 ## Rules for correct results
 
@@ -95,10 +90,10 @@ copy are in the `mist` skill's `references/security.md`.
 
 ## When a call is refused
 
-A refusal of a lake call is 403 (`AccessDenied` from PyIceberg and `mist`, `Forbidden` from DuckDB). Tell the person
-which action on which resource was refused, and ask someone who may change the lake's policy to add a statement
-(the `mist` skill's `references/security.md`). For an error from
-`mist` or `ns.lakes`, follow its `next` step; an error from DuckDB or PyIceberg has none, so use the rules above. Never ask a person to paste a secret into the chat.
+A refusal of a lake call is 403 (`AccessDenied` from PyIceberg and `ns.lakes`, `Forbidden` from DuckDB): the lake or
+the table is not shared with you. Work with the tables you can read, and say in your result which table you could not
+read and whose lake it is; when the lake is yours, share it (section 5). For an error from `ns.lakes`, follow its
+`next` step; an error from DuckDB or PyIceberg has none, so use the rules above. Never ask a person to paste a secret into the chat.
 
 ## Open a reference when you need it
 

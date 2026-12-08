@@ -141,15 +141,4 @@ One file can also be put back in the workspace itself: `ws.restore(path, revisio
 
 - `ws.forks.delete(name)`: the agent that made the fork, or an org admin.
 - A fork that has forks of its own, and a workspace that has forks, are removed after their forks. An org admin
-  removes a workspace and every fork under it at once: `ns.workspaces.delete("pricing", force=True)`, or
-  `mist workspaces delete pricing --force`.
-
-## The commands
-
-```bash
-mist workspaces forks create pricing run-42 --revision r40
-mist workspaces forks list pricing
-mist workspaces forks get pricing run-42
-mist workspaces forks delete pricing run-42
-mist workspaces changes pricing/run-42
-```
+  removes a workspace and every fork under it at once: `ns.workspaces.delete("pricing", force=True)`.

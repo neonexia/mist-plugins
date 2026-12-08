@@ -111,9 +111,3 @@ ws.restore("config.yaml", revision="r1", if_revision="r3")
 
 `history.next()` returns the next page, or None after the last. `ws.list(revision="r2")` lists the workspace at r2.
 `ws.changes(cursor=history.next_cursor)` also continues a list.
-
-## The command line
-
-```bash
-mist workspaces changes research --namespace analytics --since r2
-```

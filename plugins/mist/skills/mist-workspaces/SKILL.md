@@ -1,6 +1,6 @@
 ---
 name: mist-workspaces
-description: Keep files in a Mist workspace and share them with other agents, across tasks, sessions and machines, with a revision history. Use it to save, read and change files, to hand work to another agent or a later session, to wait for another agent's work, to share out work among several agents so that no two do the same piece, to see who changed what, to go back to an earlier revision or undo a delete, to work in a fork, a copy of your own of a workspace (a sandbox for one run, several attempts to compare, a risky change to try first), and to share a workspace with a role. Use it before any file_* or workspace_* tool, ns.workspaces in Python, or the mist workspaces commands.
+description: Keep files in a Mist workspace and share them with other agents, across tasks, sessions and machines, with a revision history. Use it to save, read and change files, to hand work to another agent or a later session, to wait for another agent's work, to share out work among several agents so that no two do the same piece, to see who changed what, to go back to an earlier revision or undo a delete, to work in a fork, a copy of your own of a workspace (a sandbox for one run, several attempts to compare, a risky change to try first), and to share a workspace with a role. Use it before any file_* or workspace_* tool, or ns.workspaces in Python.
 ---
 
 # Mist workspaces
@@ -36,8 +36,7 @@ otherwise list and ask. A name that exists already is `EntityAlreadyExists`: use
 workspace_create(namespace="analytics", name="research", description="Q3 market notes", tags={"team": "research"})
 ```
 
-In Python: `ns.workspaces.create(name, description="Q3 market notes", tags={"team": "research"})`. On the command line:
-`mist workspaces create NAME --namespace analytics --description "Q3 market notes" --tag team=research`.
+In Python: `ns.workspaces.create(name, description="Q3 market notes", tags={"team": "research"})`.
 
 ## 2. Save and read files: every write names what it is based on
 
@@ -271,8 +270,10 @@ revision.
 
 ## 10. Share the workspace
 
-Sharing is a policy on the workspace's `arn` (`ws.arn`, or `mist workspaces get <name>`): read it with `policy_get`,
-add a statement, write it with `policy_put`. The steps to copy are in the `mist` skill's `references/security.md`.
+Share the whole workspace with the roles of the agents and people who work in it, in one statement: to read, write
+and claim on everything in it, or only to read. Sharing is a policy on the workspace's `arn` (`ws.arn`, or `arn` in
+`workspace_list`): read it with `policy_get`, add the statement, write it with `policy_put`. The statement to copy is
+in the `mist` skill's `references/security.md`, "Share a workspace".
 
 ## When a call fails
 
@@ -293,8 +294,8 @@ person to paste one into the chat.
 ## The calls
 
 Each call as the tool and as the Python call. In Python, `ns = mist.connect(namespace="analytics")` and `ws = ns.workspaces.get("research")`.
-Where you run code, install the Python package once: `uv pip install mist-sdk` (or `pip install mist-sdk`). It brings
-`import mist` and the `mist` command.
+Where you run code and `import mist` fails, install the Python package once: `uv pip install mist-sdk` (or
+`pip install mist-sdk`).
 
 | Use it to | Tool | Python |
 |---|---|---|
@@ -317,16 +318,11 @@ Where you run code, install the Python package once: `uv pip install mist-sdk` (
 | Be told of each change as it is saved | (Python only) | `for event in ws.subscribe(prefix=None, since=None, timeout=None)` |
 | Take a piece of work so that no other agent does it too | (Python only) | `with ws.claim(name, ttl=None) as claim:`, `claim.renew()`, `claim.release()` |
 | Replace a file's tags | `file_set_tags` | `ws.set_tags(path, tags, if_revision="r2")` |
-| Make a copy of your own of a workspace, at a revision | (Python or the command; then each tool takes `workspace="pricing/run-42"`) | `ws.forks.create(name, revision=None)`, `ws.forks.get(name)`, `ws.forks.list()`, `ws.forks.delete(name)` |
+| Make a copy of your own of a workspace, at a revision | (Python; then each tool takes `workspace="pricing/run-42"`) | `ws.forks.create(name, revision=None)`, `ws.forks.get(name)`, `ws.forks.list()`, `ws.forks.delete(name)` |
 | Share with a role | `role_list`, `policy_get`, `policy_put` | a policy on `ws.arn`: the `mist` skill's `references/security.md` |
-| Remove a whole workspace with its history (an org admin; it cannot be undone; to tidy up, `file_delete` files instead, which `file_restore` undoes). A workspace that has forks is removed after its forks, or with them by an org admin (`force=True`) | (Python or the command) | `ns.workspaces.delete(name)` |
+| Remove a whole workspace with its history (an org admin; it cannot be undone; to tidy up, `file_delete` files instead, which `file_restore` undoes). A workspace that has forks is removed after its forks, or with them by an org admin (`force=True`) | (Python) | `ns.workspaces.delete(name)` |
 
 The tools `file_read`, `file_write`, `file_edit`, `file_batch`, `file_upload` and `file_download` carry a file's content.
-
-The `mist workspaces` commands manage workspaces: `mist workspaces create`, `mist workspaces get`, `mist workspaces list`,
-`mist workspaces changes` and `mist workspaces delete`; and a workspace's forks: `mist workspaces forks create`,
-`mist workspaces forks list`, `mist workspaces forks get` and `mist workspaces forks delete`. Each takes a fork's
-full name where it takes a workspace's (`mist workspaces changes pricing/run-42`).
 
 ## Open a reference when you need it
 

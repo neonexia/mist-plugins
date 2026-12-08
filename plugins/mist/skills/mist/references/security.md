@@ -1,166 +1,119 @@
 # Roles and access in Mist
 
-Open this to make a role, to let a role read or change a namespace, a workspace or a lake, to find out why a call was
-refused, or to take a right away.
+Open this to share a workspace or a lake, to find out why a call was refused, or to take a right away.
 
 ## The model
 
-- **Who you are** comes from your company's identity provider. `mist whoami` (Python: `ns.whoami()`) shows your name
-  in Mist, such as `arn:mist:mist::acme:agent/corp/agent-7`, and the roles you hold.
-- **A role** belongs to your org and is held through a group: everyone in the group holds the role.
+- **Who you are** comes from your company's identity provider. `ns.whoami()` shows your name in Mist, such as
+  `arn:mist:mist::acme:agent/corp/agent-7`, and the roles you hold.
+- **A role** belongs to your org and is held through a group: everyone in the group holds the role. Agents of one
+  kind share a role, so sharing with a role reaches every agent of that kind.
 - **A policy** on a thing (a namespace, a workspace, a lake) says which roles may do what to it. It is a JSON document
   of statements, as in AWS IAM.
 - **Every action** is recorded under the name of whoever did it.
 
-Roles and policies are set up once, by whoever runs access for the team: an org admin makes the roles and the
-namespaces; whoever may change a thing's policy shares it (the agent that made a workspace or a lake may change
-its policy).
+What you make is yours to share: the agent that made a workspace or a lake may change its policy. With the tools,
+`role_list` lists the org's roles (each with a description of who holds it), and `policy_get` and `policy_put` read
+and change a thing's policy. In Python, `ns = mist.connect(namespace="analytics")`, then `ns.client.roles` and
+`ns.client.policies`.
 
-With the tools, `role_list` lists the org's roles, and `policy_get` and `policy_put` read and change a thing's
-policy. Roles are made and changed from Python (`ns = mist.connect(namespace="analytics")`) or with the `mist` command.
+## Share a workspace with the agents who work in it
 
-## Make a role and tie it to a group
-
-An org admin makes a role from a group of the company's identity provider. The group is
-`issuer=<alias>,claim=<claim>,value=<group>`: the alias your org gave its identity provider, the field of the sign-in
-that lists groups (usually `groups`; Amazon Cognito's is `cognito:groups`), and the group's name.
-
-```bash
-mist roles put --org acme reviewers --group issuer=corp,claim=groups,value=reviewers
-mist roles list --org acme
-mist roles get --org acme reviewers
-```
+Share the whole workspace, not file by file: everyone you work with sees the brief, the pieces of work and each
+other's results, and can claim a piece. One statement does it:
 
 ```python
-ns.client.roles.put("reviewers", groups=[{"issuer": "corp", "claim": "groups", "value": "reviewers"}])
-ns.client.roles.list()
-ns.client.roles.get("reviewers")
-```
+import mist
 
-`put` replaces the whole role: to add a group, read the role, and put it back with all its groups (`--group` once for
-each). A role is usable within a few seconds.
-
-## Let a role read or change a thing
-
-The same steps for a namespace, a workspace and a lake: read the thing's policy, add one statement for the role, and
-put the whole document back with the version you read. Every other statement, your own included, stays. Share with
-the role your task names: `role_list` lists the org's roles, and a role's `arn`, `arn:mist:mist::<org>:role/<name>`,
-goes into its `Principal`.
-
-To share only some files of a workspace, say one report among many, grant reading those files' paths and listing
-the workspace itself: whoever lists it then sees only the files they may read, so the one you shared is easy to find.
-
-The thing's name (its ARN) is the `arn` field of `mist workspaces get <name>`, `mist lakes get <name>` and
-`mist namespaces get <name>`; in Python, `ws.arn`, `lake.arn` and `ns.arn`.
-
-With the tools, the steps are the same. The thing's `arn` is in what lists or makes it: `namespace_list`,
-`workspace_list` and `workspace_create`, `lake_list`, `lake_get` and `lake_create`; a workspace's is
-`arn:mist:mist::<org>:namespace/<namespace>/workspace/<name>`. `role_list` shows each role's `arn`. Put the whole
-document back: in place of each `<...>` below, the statements you read, then the new one.
-
-```
-role_list()
-policy_get(arn="arn:mist:mist::acme:namespace/team/workspace/research")
-```
-
-```json
-{"policy": {"Version": "2012-10-17", "Statement": ["<every statement of the policy>"]}, "version": "3"}
-```
-
-```
-policy_put(arn="arn:mist:mist::acme:namespace/team/workspace/research", document={"Version": "2012-10-17", "Statement": ["<every statement you read>", {"Sid": "reviewers", "Effect": "Allow", "Principal": {"Mist": "arn:mist:mist::acme:role/reviewers"}, "Action": ["mist:GetWorkspace", "mist:ListFiles", "mist:GetFile"], "Resource": ["arn:mist:mist::acme:namespace/team/workspace/research", "arn:mist:mist::acme:namespace/team/workspace/research/file/*"]}]}, if_match="3")
-```
-
-The result is the stored `policy` and its new `version`. `PreconditionFailed` (`next: reread_and_redo`) means
-someone changed the policy since your `policy_get`: read it again and redo your change.
-
-In Python, the same for the workspace `research`. Copy it as it is:
-
-```python
-ws = ns.workspaces.get("research")
-reviewers = {"Sid": "reviewers", "Effect": "Allow",
-             "Principal": {"Mist": f"arn:mist:mist::{ns.client.org_name}:role/reviewers"},
-             "Action": ["mist:GetWorkspace", "mist:ListFiles", "mist:GetFile"],
-             "Resource": [ws.arn, ws.arn + "/file/*"]}
+ns = mist.connect(namespace="analytics")
+ws = ns.workspaces.get("q3-review")
+org = ns.client.org_name
+team = {"Sid": "team", "Effect": "Allow",
+        "Principal": {"Mist": [f"arn:mist:mist::{org}:role/finance-helpers",
+                               f"arn:mist:mist::{org}:role/ops-helpers"]},
+        "Action": ["mist:GetWorkspace", "mist:ListFiles", "mist:GetFile", "mist:PutFile", "mist:CreateClaim"],
+        "Resource": [ws.arn, ws.arn + "/file/*", ws.arn + "/claim/*"]}
 policy, version = ns.client.policies.get(ws.arn)
-# keep every statement, your own included; replace an older one for reviewers
-policy["Statement"] = [st for st in policy["Statement"] if {"Sid": None, **st}["Sid"] != "reviewers"] + [reviewers]
+# keep every statement, your own included; replace an older one of the same Sid
+policy["Statement"] = [st for st in policy["Statement"] if {"Sid": None, **st}["Sid"] != "team"] + [team]
 stored, version = ns.client.policies.put(ws.arn, policy, if_match=version)
 ```
 
-The same on the command line, with `jq`, in the org `acme` and the namespace `team`:
+- Take the roles from `role_list`: share with the roles of the agents you start and the people your task names.
+- For a role that only reads (reviewers, another team), leave out `mist:PutFile` and `mist:CreateClaim`.
+- The put returns the policy as stored; the roles have the access within a few seconds.
+- `PreconditionFailed` (`next: reread_and_redo`) means someone changed the policy since you read it: read it again
+  and redo your change.
 
-```bash
-ARN=arn:mist:mist::acme:namespace/team/workspace/research
-mist policies get --org acme $ARN > policy.json 2> version.txt
-jq --arg arn "$ARN" '.Statement |= map(select(.Sid != "reviewers")) + [{"Sid": "reviewers", "Effect": "Allow", "Principal": {"Mist": "arn:mist:mist::acme:role/reviewers"}, "Action": ["mist:GetWorkspace", "mist:ListFiles", "mist:GetFile"], "Resource": [$arn, ($arn + "/file/*")]}]' policy.json > new.json
-mist policies put --org acme $ARN file://new.json --if-match "$(sed -n 's/^version: //p' version.txt)"
+The same with the tools: `policy_get` gives the document and its `version`; put the whole document back with your
+statement added, and `if_match` set to that version. In place of `<...>`, every statement you read:
+
+```
+role_list()
+policy_get(arn="arn:mist:mist::acme:namespace/analytics/workspace/q3-review")
 ```
 
-`mist policies get` prints the document on stdout and `version: <n>` on stderr. The put returns the policy as it is
-now stored; when it holds the role's statement, the role has the access, within a few seconds. If someone changed
-the policy since you read it, the put is refused with `PreconditionFailed` (`next: reread_and_redo`): read
-it again and redo your change.
+```
+policy_put(arn="arn:mist:mist::acme:namespace/analytics/workspace/q3-review", document={"Version": "2012-10-17", "Statement": ["<every statement you read>", {"Sid": "team", "Effect": "Allow", "Principal": {"Mist": ["arn:mist:mist::acme:role/finance-helpers", "arn:mist:mist::acme:role/ops-helpers"]}, "Action": ["mist:GetWorkspace", "mist:ListFiles", "mist:GetFile", "mist:PutFile", "mist:CreateClaim"], "Resource": ["arn:mist:mist::acme:namespace/analytics/workspace/q3-review", "arn:mist:mist::acme:namespace/analytics/workspace/q3-review/file/*", "arn:mist:mist::acme:namespace/analytics/workspace/q3-review/claim/*"]}]}, if_match="3")
+```
 
-For a lake, the statement names the lake and the tables it gives. A table's name is
-`<lake arn>/table/<schema>/<table>`:
+### Share only part of a workspace
+
+When some files must stay hidden from a role, name only the folder it may read: `ws.arn + "/file/reports/*"` in place
+of `ws.arn + "/file/*"`, with `mist:GetWorkspace` and `mist:ListFiles` on `ws.arn` itself. Whoever lists the
+workspace then sees only the files they may read.
+
+## Share a lake
+
+The statement names the lake and the tables it gives. A table's name is `<lake arn>/table/<schema>/<table>`:
 
 ```python
 lake = ns.lakes.get("orders")
-reviewers = {"Sid": "reviewers", "Effect": "Allow",
-             "Principal": {"Mist": f"arn:mist:mist::{ns.client.org_name}:role/reviewers"},
-             "Action": ["mist:GetLake", "mist:GetTableData"],
-             "Resource": [lake.arn, f"{lake.arn}/table/*"]}     # every table of the lake
+readers = {"Sid": "readers", "Effect": "Allow",
+           "Principal": {"Mist": f"arn:mist:mist::{ns.client.org_name}:role/reviewers"},
+           "Action": ["mist:GetLake", "mist:GetTableData"],
+           "Resource": [lake.arn, f"{lake.arn}/table/*"]}     # every table of the lake
 ```
 
-Give less by naming less: `f"{lake.arn}/table/sales/*"` is every table of schema `sales`, and
-`f"{lake.arn}/table/sales/daily"` is that one table. Write schema and table names in lowercase, whatever case the
-engine shows them in. Whoever may read a table attaches to the lake and sees that
-table's schema and that table; the other tables are not listed for them and a read of one is refused. To let a role
-write, add `mist:PutTableData` on the same names: on tables it makes, changes and drops them; on the lake itself
+To let them write too, add `mist:PutTableData` (below). Put it on `lake.arn` as above. Give less only when some tables
+must stay hidden, by naming less: `f"{lake.arn}/table/sales/*"` is every table of schema
+`sales`, and `f"{lake.arn}/table/sales/daily"` is that one table. Write schema and table names in lowercase. To let a
+role write, add `mist:PutTableData` on the same names: on tables it makes, changes and drops them; on the lake itself
 (`lake.arn`) it makes and drops schemas.
 
-For a namespace, `Resource` is the namespace's ARN, and may also name everything in it (`<namespace arn>/*`). An org
-admin gives a namespace its first policy when making it, and may name roles whose holders may do everything in it:
-
-```bash
-mist namespaces create --org acme team --policy file://team-policy.json --admin-role team-leads
-```
-
-### A statement
+## A statement
 
 ```python
-{"Sid": "reviewers",                  # a name for the statement: letters, digits, hyphens; unique in the policy
+{"Sid": "team",                       # a name for the statement: letters, digits, hyphens; unique in the policy
  "Effect": "Allow",                   # or "Deny"; a Deny wins over every Allow
- "Principal": {"Mist": "arn:mist:mist::acme:role/reviewers"},  # a role; in Python or the command also one agent: its name from mist whoami
+ "Principal": {"Mist": "arn:mist:mist::acme:role/finance-helpers"},  # a role, or one agent: its name from ns.whoami()
  "Action": ["mist:GetWorkspace", "mist:ListFiles", "mist:GetFile"],
- "Resource": ["arn:mist:mist::acme:namespace/team/workspace/research",
-              "arn:mist:mist::acme:namespace/team/workspace/research/file/*"]}
+ "Resource": ["arn:mist:mist::acme:namespace/analytics/workspace/q3-review",
+              "arn:mist:mist::acme:namespace/analytics/workspace/q3-review/file/*"]}
 ```
 
-- `Resource` is the thing or something in it. In a workspace, `.../file/*` is every file and `.../file/drafts/*` one
-  folder; `.../claim/*` is every name an agent may claim (`ws.claim`) and `.../claim/tasks/*` the names under
-  `tasks/`. `*` matches any characters.
+- Each action acts on one kind of thing, and the statement must name it: `mist:GetWorkspace` and `mist:ListFiles` the
+  workspace, `mist:GetFile` and `mist:PutFile` its files (`.../file/...`), `mist:CreateClaim` its claims
+  (`.../claim/...`). A statement naming an action without the thing it acts on is refused with `MalformedPolicy`,
+  saying what to add.
+- `*` matches any characters: `.../file/*` is every file, `.../file/drafts/*` one folder.
 - `Condition` limits a statement in time: `{"DateLessThan": {"mist:CurrentTime": "2026-12-31T00:00:00Z"}}`, or
   `DateGreaterThan`.
-- Name each action you grant. Making and deleting namespaces and deleting workspaces are an org admin's alone: an
-  `Allow` that names them, or a pattern such as `mist:*` that matches them, is refused with `MalformedPolicy`.
-
-The actions most used:
+- Making and deleting namespaces and deleting workspaces are an org admin's alone.
 
 | Thing | Read | Change |
 |---|---|---|
-| workspace | `mist:GetWorkspace` and `mist:ListFiles` on the workspace, `mist:GetFile` on its files (`<workspace arn>/file/...`) | add `mist:PutFile`, `mist:DeleteFile` on its files; `mist:CreateClaim` on `<workspace arn>/claim/...` to claim work in it |
-| lake and its tables (`<lake arn>/table/...`) | `mist:GetLake` on the lake, `mist:GetTableData` on the tables | add `mist:PutTableData` on the tables; on the lake too, to make and drop schemas |
+| workspace | `mist:GetWorkspace` and `mist:ListFiles` on the workspace, `mist:GetFile` on its files | add `mist:PutFile`, `mist:DeleteFile` on its files; `mist:CreateClaim` on its claims |
+| lake and its tables | `mist:GetLake` on the lake, `mist:GetTableData` on the tables | add `mist:PutTableData` on the tables; on the lake too, to make and drop schemas |
 | namespace | `mist:GetNamespace`, `mist:ListWorkspaces`, `mist:ListLakes` | add `mist:CreateWorkspace`, `mist:CreateLake` |
 | any of them | `mist:GetResourcePolicy` | `mist:PutResourcePolicy`: may share it further |
 
-Every action, the things it applies to and the condition keys are in `mist reference` (Python:
-`ns.client.reference()`). Its `Name`s are written there without `mist:`; write them with it in a policy.
+Every action, the things it applies to and the condition keys are in `ns.client.reference()`.
 
-## See who may do what, and why a call was refused
+## When a call is refused
 
-A refused call is `AccessDenied` (403), with `next: ask_person`. Its `rule` says why:
+A refused call is `AccessDenied` (403), with `next: ask_person`. It means the thing is not shared with you; it does
+not say whether the thing exists. Its `rule` says why:
 
 | `rule` | Meaning |
 |---|---|
@@ -168,48 +121,38 @@ A refused call is `AccessDenied` (403), with `next: ask_person`. Its `rule` says
 | `explicit-deny` | a `Deny` statement refuses it; the message names it |
 | `org-admin-required` | only an org admin may do this |
 
-The error also has `message` and `request_id`; in Python it is `mist.PermissionDeniedError` with `code`, `rule`,
-`message`, `request_id` and `next`. A lake engine
-reports it as `Forbidden` (DuckDB) or `AccessDenied` (PyIceberg).
+Then:
 
-Simulate asks whether an action would be allowed, and which statement decides. It needs the right to simulate (an
-org admin has it):
+- Find what you may use by listing it (`namespace_list`, `workspace_list`, `lake_list`): a list shows what is shared
+  with you. A name you guess is refused when it is not.
+- Do your work with what you can reach. In your result, say what you could not read and whose it is, so that whoever
+  gave you the task can share it with you or ask its owner.
+- When you lead the work and the thing is yours, share it (above) and carry on.
 
-```bash
-mist policies simulate --org acme --action mist:GetFile --resource arn:mist:mist::acme:namespace/team/workspace/research/file/notes.md --role reviewers
-```
+In Python a refusal is `mist.PermissionDeniedError` with `code`, `rule`, `message`, `request_id` and `next`. A lake
+engine reports it as `Forbidden` (DuckDB) or `AccessDenied` (PyIceberg).
 
-```python
-ns.client.policies.simulate("mist:GetFile", ws.arn + "/file/notes.md", roles=["reviewers"])
-```
+Whoever may simulate (an org admin) can ask whether an action would be allowed, and which statement decides:
+`ns.client.policies.simulate("mist:GetFile", ws.arn + "/file/notes.md", roles=["reviewers"])`. Its `decision` is
+`allow`, `explicit_deny` or `implicit_deny`, and `by` names the statement that decided.
 
-The answer's `decision` is `allow`, `explicit_deny` or `implicit_deny` (no statement allows it); `by` names the
-statement that decided (`policy`: `resource`, `namespace` or `role/<name>`; `sid`; `index`); `admin` is true when an
-admin's rights allowed it. Without `--role` the roles are yours. The question is asked as you, so a statement that
-names you (such as your `creator` statement) still counts: read `by`, or name a member of the role with
-`--principal <agent arn>`.
+## Take a right away
 
-## Take a right away; delete a role
+Read the policy and put it back without the role's statement, with the version you read (as above, with
+`!= "team"` and nothing added). `ns.client.policies.delete(arn)` removes every statement, yours included:
+afterwards only admins may use the thing.
 
-Read the policy, write it back without the role's statement, with the version you read (as above, with
-`map(select(.Sid != "reviewers"))` and nothing added). `mist policies delete <arn>` (Python:
-`ns.client.policies.delete(arn)`) removes every statement, yours included: afterwards only admins may use the thing.
-A policy you put keeps at least one statement; to remove the last one, use `delete`.
+## Make a role (an org admin)
 
-```bash
-mist roles delete --org acme reviewers
-```
+An org admin makes a role from a group of the company's identity provider,
+`issuer=<alias>,claim=<claim>,value=<group>`, and may describe who holds it:
 
 ```python
+ns.client.roles.put("reviewers", description="People who review the quarter's figures",
+                    groups=[{"issuer": "corp", "claim": "groups", "value": "reviewers"}])
+ns.client.roles.list()
 ns.client.roles.delete("reviewers")
 ```
 
-A role that a policy or a namespace's admin roles still name is not deleted (`DeleteConflict`, rule `role-in-use`,
-naming where): take it out of those first.
-
-## What an agent does at run time
-
-- Work with the identity it was started with. It needs no role call to do its work.
-- When it shares what it made, it shares with the role its task names, with the steps above.
-- When a call fails, it follows the error's `next`: on `ask_person`, it tells the person which action on which thing
-  was refused, and the message.
+`put` replaces the whole role: to add a group, read it (`ns.client.roles.get("reviewers")`) and put it back with all
+its groups. A role that a policy still names is not deleted (`DeleteConflict`): take it out of those first.
