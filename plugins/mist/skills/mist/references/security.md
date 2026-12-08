@@ -47,6 +47,9 @@ put the whole document back with the version you read. Every other statement, yo
 the role your task names: `role_list` lists the org's roles, and a role's `arn`, `arn:mist:mist::<org>:role/<name>`,
 goes into its `Principal`.
 
+To share only some files of a workspace, say one report among many, grant reading those files' paths and listing
+the workspace itself: whoever lists it then sees only the files they may read, so the one you shared is easy to find.
+
 The thing's name (its ARN) is the `arn` field of `mist workspaces get <name>`, `mist lakes get <name>` and
 `mist namespaces get <name>`; in Python, `ws.arn`, `lake.arn` and `ns.arn`.
 
@@ -147,7 +150,7 @@ The actions most used:
 
 | Thing | Read | Change |
 |---|---|---|
-| workspace | `mist:GetWorkspace`, `mist:ListFiles`, `mist:GetFile` | add `mist:PutFile`, `mist:DeleteFile`; `mist:CreateClaim` to claim work in it |
+| workspace | `mist:GetWorkspace` and `mist:ListFiles` on the workspace, `mist:GetFile` on its files (`<workspace arn>/file/...`) | add `mist:PutFile`, `mist:DeleteFile` on its files; `mist:CreateClaim` on `<workspace arn>/claim/...` to claim work in it |
 | lake and its tables (`<lake arn>/table/...`) | `mist:GetLake` on the lake, `mist:GetTableData` on the tables | add `mist:PutTableData` on the tables; on the lake too, to make and drop schemas |
 | namespace | `mist:GetNamespace`, `mist:ListWorkspaces`, `mist:ListLakes` | add `mist:CreateWorkspace`, `mist:CreateLake` |
 | any of them | `mist:GetResourcePolicy` | `mist:PutResourcePolicy`: may share it further |

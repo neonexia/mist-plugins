@@ -26,20 +26,28 @@ workspace_list(namespace="analytics")
 Every workspace and lake you list or make also comes with its `arn`: that is the name `policy_get` and `policy_put`
 take. Each role from `role_list` has its `arn` too: the name a policy uses to share with that role.
 
-## What you can do with it
+## Use cases
 
-- **A month-end reconciliation that runs for days:** load the ledger and bank extracts into a lake, write the matched
-  lines and the exceptions as tables, and keep the notes that accountants and other agents add on the exceptions in a
-  workspace. A save based on an old revision is refused and nothing is lost; the workspace's history says who changed
-  which file and when.
-- **A daily document intake handed from agent to agent:** take the day's invoices from a workspace's `inbox/`, write
-  what you extracted and move each invoice to `done/` in one all-or-nothing change, so the next agent reads what
-  changed since its last look.
-- **Several agents on one job:** an agent that splits a pricing analysis into tasks, the agents that each take a
-  task so that no two do the same one, and the agent that is told the moment each result is saved, all through one
-  workspace.
-- **Share with a role** (let `reviewers` read a workspace or a lake), and **go back** to an earlier revision of a
-  file or an earlier snapshot of a table.
+Start from what you are trying to do. Each line says what to use; the skill named has the calls.
+
+| You want to | Use | How |
+|---|---|---|
+| Remember your work across sessions | a workspace | Save notes, plans and results as you go; a new session reads them back (`mist-workspaces`) |
+| Survive a restart | a workspace, claims | Save progress after each step; on restart, read it and carry on; an unfinished claim ends by itself and can be taken again (`mist-workspaces`, sections 6 and 7) |
+| Hand work to another agent | a workspace, a subscription | Save the result where the other agent waits; it subscribes to that path (`ws.subscribe`) |
+| Share a pile of work among agents | claims | Claim a piece before you start it, skip pieces others hold, save each result once (`ws.claim`) |
+| Give each agent a sandbox | a fork | One fork per run, deleted at the end (`ws.forks.create`, `references/forks.md`) |
+| Snapshot before a risky change | a revision or a fork | Note the revision, or fork at it; go back with `file_restore` or keep working in the fork |
+| Try several approaches or models, keep the best | forks | One fork per attempt from the same revision; compare; bring the best back, delete the rest |
+| Have work reviewed before it counts | a fork, a policy | Share the fork read-only with the reviewers' role, bring it back once they agree |
+| Share with another team | a policy | Read the policy, add one statement for their role, put it back (`references/security.md`) |
+| Analyze tables | a lake | Load files as tables, query and join them with DuckDB, PyIceberg or Polars (`mist-lakes`) |
+| See data as it was | a revision, a lake snapshot | `file_read` at a revision; a table at an earlier snapshot (`mist-lakes`, section 4) |
+| Find what you can use | lists and descriptions | `namespace_list`, `workspace_list`, `lake_list`, `role_list`: read the descriptions, pick by them |
+| Know who did what | a workspace's history | `workspace_changes`: every change, who made it, when |
+
+Keep your working files and results in Mist, not on the machine you run on: a new session or another agent can only
+use what is there.
 
 ## Pick what you need
 
