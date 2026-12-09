@@ -33,6 +33,7 @@ Read this before you start: each row is a situation you will meet, and the call 
 | You change something others rely on (a plan, a definition) | Note the revision first, and say why in the save's `message` | 8, 9 |
 | "Put back the version from before", or a change went wrong | Read the file at the earlier revision; `file_restore` makes it the newest | 9 |
 | "Who changed this, when, and why?" | `workspace_changes` for the file: who, when and each save's `message` | 4, 9 |
+| "Who read this, or tried to?" (an org admin) | The org's audit trail: the `mist` skill's `references/security.md`, "Who did what" | |
 | "What changed since yesterday?" | `workspace_changes` since the revision you noted then; read the file at both revisions | 4, 9 |
 | Rows that grow or change as new data arrives (a tracker, matched and open items) | A table in a lake, not a file: the `mist-lakes` skill | |
 
@@ -212,9 +213,9 @@ while page is not None:
         if any(r.path == result for r in ws.list(prefix=result)):
             continue                                    # already done
         try:
-            with ws.claim(f.path, ttl=600) as claim:    # yours for 10 minutes; released at the end of the block
+            with ws.claim(f.path, ttl=300) as claim:    # yours for 5 minutes; released at the end of the block
                 answer = ws.read_text(f.path).upper()   # do the work here
-                claim.renew()                           # before each further long step: 10 more minutes from now
+                claim.renew()                           # before each further step: 5 more minutes from now
                 ws.write_text(result, answer, if_absent=True)
         except mist.MistError as e:
             if e.code in ("EntityAlreadyExists", "RevisionConflict", "NoSuchEntity"):
@@ -224,7 +225,8 @@ while page is not None:
 ```
 
 - A claim lasts `ttl` seconds, or a few minutes when you leave it out; a `ttl` longer than your Mist allows is
-  refused with a message naming the most. `claim.renew()` moves the end out by the same time, counted from now;
+  refused with a message naming the most. Keep it to a few minutes and renew it as you go, rather than one long
+  claim: when an agent stops, its piece is out of everyone's reach until its claim ends. `claim.renew()` moves the end out by the same time, counted from now;
   `claim.name` and `claim.expires_at` say what you hold and until when.
 - `with ws.claim(name) as claim:` releases the claim at the end of the block, also when the block failed. Without a
   block, `claim = ws.claim(name)` and `claim.release()` when you are done.

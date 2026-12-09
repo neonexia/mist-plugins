@@ -114,9 +114,11 @@ for f in page:
 ```
 
 When you are one of the agents doing a piece: read the brief, claim your piece before you start it
-(`with ws.claim("tasks/<piece>.md", ttl=600) as claim:`), renew the claim (`claim.renew()`) before each long step,
+(`with ws.claim("tasks/<piece>.md", ttl=300) as claim:`), renew the claim (`claim.renew()`) before each step,
 and save your result under `results/`; say in your answer where it is. The claim tells everyone the piece is being
-done, keeps a second agent off it, and lets it go by itself if you stop.
+done, keeps a second agent off it, and lets it go by itself if you stop. **Keep it short (a few minutes) and renew
+it as you go:** if your machine is lost, the piece stays out of everyone's reach until the claim ends, so a claim
+of an hour hides a dropped piece for an hour.
 
 More: the `mist-workspaces` skill, sections 5 to 7 (a hand-off, a pool of work, stages; waiting and claiming in full).
 
@@ -178,6 +180,7 @@ first lake call.
 | Forks: a sandbox per run, attempts to compare, bringing work back | the `mist-workspaces` skill, `references/forks.md` |
 | A table as it was, loading files, joining with files you do not load | the `mist-lakes` skill and its references |
 | Sharing part of a workspace or a lake, read-only roles, time limits, taking access away | `references/security.md` |
+| Who reached, was refused, or changed access to something (an org admin): the audit trail | `references/security.md`, "Who did what" |
 
 ## When a call fails or is refused
 

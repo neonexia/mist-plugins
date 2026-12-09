@@ -1,6 +1,6 @@
 # Roles and access in Mist
 
-Open this to share a workspace or a lake, to find out why a call was refused, or to take a right away.
+Open this to share a workspace or a lake, to find out why a call was refused, to take a right away, or (an org admin) to read who did what in the audit trail.
 
 ## The model
 
@@ -141,6 +141,25 @@ Whoever may simulate (an org admin) can ask whether an action would be allowed, 
 Read the policy and put it back without the role's statement, with the version you read (as above, with
 `!= "team"` and nothing added). `ns.client.policies.delete(arn)` removes every statement, yours included:
 afterwards only admins may use the thing.
+
+## Who did what: the audit trail (an org admin)
+
+Every allowed call, every refusal and every failed call in the org is recorded: who, what, on which thing, when, and
+the rule that decided. An org admin reads it to answer "who reached this", "who was refused", "who changed access":
+
+```python
+import mist
+
+ns = mist.connect(namespace="analytics")
+page = ns.client.lookup_audit(start_time="2026-12-09T00:00:00Z", result="deny", limit=50)
+for e in page["events"]:
+    print(e["event_time"], e["action"], e["result"], e)     # e also has principal and resource when known
+# more pages: ns.client.lookup_audit(..., cursor=page["next_cursor"]) while the reply has one
+```
+
+Filter by `principal`, `action`, `resource` (each equal to the value given) and `result` (`allow`, `deny` or
+`error`), between `start_time` and `end_time`. For who changed a workspace's files and why, `workspace_changes` is
+enough and needs no admin. Someone who is not an org admin is refused: say so, and ask an org admin.
 
 ## Make a role (an org admin)
 
