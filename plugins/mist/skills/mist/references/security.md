@@ -145,7 +145,8 @@ afterwards only admins may use the thing.
 ## Who did what: the audit trail (an org admin)
 
 Every allowed call, every refusal and every failed call in the org is recorded: who, what, on which thing, when, and
-the rule that decided. An org admin reads it to answer "who reached this", "who was refused", "who changed access":
+the rule that decided. It is for auditing, read with an org admin's access only, never a way to do your own work. An
+org admin reads it to answer "who reached this", "who was refused", "who changed access":
 
 ```python
 import mist
@@ -158,8 +159,9 @@ for e in page["events"]:
 ```
 
 Filter by `principal`, `action`, `resource` (each equal to the value given) and `result` (`allow`, `deny` or
-`error`), between `start_time` and `end_time`. For who changed a workspace's files and why, `workspace_changes` is
-enough and needs no admin. Someone who is not an org admin is refused: say so, and ask an org admin.
+`error`), between `start_time` and `end_time`. For your work, who changed a workspace's files, when and why is in
+`workspace_changes`, which shows what you are allowed to read. Someone who is not an org admin is refused: say so,
+and ask an org admin.
 
 ## Make a role (an org admin)
 
