@@ -18,6 +18,24 @@ that file last changed.
 | r4 | notes.md deleted | config r3, code r3 (notes: deleted at r4) |
 | r5 | notes.md created again | notes **r5**, config r3, code r3 |
 
+## Pick by what the work needs
+
+Read this before you start: each row is a situation you will meet, and the call that handles it.
+
+| When | Do this | Section |
+|---|---|---|
+| The work goes on past this session, or another agent picks it up | Keep the brief, the plan and the results as files in one workspace, named so you find it again | 1, 2, 4 |
+| You hand a piece of work to another agent | One file per piece; the agent claims it while it works | 5, 7 |
+| You wait for another agent's result | `ws.subscribe` on where it will be saved, with a `timeout`; then check pieces with no result | 6 |
+| A pile of work is too big for one agent (hundreds of invoices, every store's figures) | Split it into pieces in the workspace; each agent claims the next free piece | 5, 7 |
+| Several agents may change the same file | Each save names the revision it read; `file_edit` changes one passage and keeps the rest | 2, 3 |
+| You are asked for two or more alternatives before anyone decides | One fork per alternative from the same revision; compare them; bring the chosen one back | 8 |
+| You change something others rely on (a plan, a definition) | Note the revision first, and say why in the save's `message` | 8, 9 |
+| "Put back the version from before", or a change went wrong | Read the file at the earlier revision; `file_restore` makes it the newest | 9 |
+| "Who changed this, when, and why?" | `workspace_changes` for the file: who, when and each save's `message` | 4, 9 |
+| "What changed since yesterday?" | `workspace_changes` since the revision you noted then; read the file at both revisions | 4, 9 |
+| Rows that grow or change as new data arrives (a tracker, matched and open items) | A table in a lake, not a file: the `mist-lakes` skill | |
+
 ## 1. Find or make the workspace
 
 Every tool names the namespace the workspace is in, by its name (`namespace="analytics"`): take it from your task, or
@@ -58,6 +76,9 @@ file_write(namespace="analytics", workspace="research", path="notes.md", text="#
 file_read(namespace="analytics", workspace="research", path="notes.md", lines=[1, 40])
 file_edit(namespace="analytics", workspace="research", path="notes.md", old="rate is 4%", new="rate is 5%")
 ```
+
+Every save takes an optional `message`: say why you made the change ("finance review: floor at cost plus 10%"). It
+shows in `workspace_changes`, so the next agent or person asking "who changed this, and why" gets the answer.
 
 `file_edit` changes one exact passage (`old` must occur once) in the newest text and saves on the revision it read
 (an `if_revision` you give must be that revision), so it keeps every passage it did not touch. Prefer it when several agents add to or correct parts of one file.
@@ -109,9 +130,9 @@ How they combine, by the way the work is shared:
 
 | The work | What you do |
 |---|---|
-| **Hand-off.** One agent produces something and one other agent needs it: an answer to your question, a draft to review. | Subscribe to where it will be saved. Nobody else wants the same thing, so there is nothing to claim. |
+| **Hand-off.** One agent produces something and one other agent needs it: an answer to your question, a draft to review. | Subscribe to where it will be saved. The agent producing it claims it while it works, so the one waiting can tell a slow piece from a dropped one. |
 | **A pool of work.** Several agents take pieces from the same pile, and each piece must be done once. | Claim a piece before you start it, and skip a piece another agent holds. List the pile when you start and again from time to time; subscribe to the pile to hear of a new piece the moment it is saved. |
-| **Split and collect.** You split a job into pieces for other agents and put their results together. | Save one file per piece, then subscribe to where the results are saved. You claim nothing; the agents doing the pieces work as a pool. |
+| **Split and collect.** You split a job into pieces for other agents and put their results together. | Save one file per piece, then subscribe to where the results are saved. The agents doing the pieces claim them; a piece with no result that you can claim yourself was dropped by an agent that stopped: hand it out again. |
 | **One at a time.** One shared thing that only one agent should work on at once: the final report, the nightly run. | Claim its name for as long as you work on it. There is nothing to wait for, so no subscription. |
 | **Stages.** Work moves through steps, each done by a different agent: extract, then check, then post. | Subscribe to what the step before yours saves. Claim only when more than one agent does your step. |
 
@@ -127,6 +148,8 @@ Keep in mind:
   saved.
 - **A claim stops other claims and nothing else.** It does not stop a save, so save your result with `if_absent=True`.
 - **A claim ends by itself after its time.** Renew it during long work, and when a renewal is refused, stop that piece.
+- **An agent can stop at any time** (its machine lost, its time up), and its result then never comes. Waiting on a
+  result alone can wait for ever: wait with a `timeout`, then check which pieces with no result nobody holds.
 
 If you are the only agent in the workspace, you need none of this.
 
@@ -168,6 +191,13 @@ asyncio.run(wait_for_work())
 When several agents work from the same workspace, claim a piece of work before you start on it with `ws.claim`: one
 agent gets the claim, and every other agent that asks for the same name is told who holds it. The name is whatever
 the agents agree on: the path of the file that describes the work, or a task's name. Claiming is a Python call.
+
+Two uses:
+
+- **A pile of work shared by several agents:** each takes the next piece nobody holds (the program below).
+- **A piece handed to one agent:** it claims the piece while it works, so whoever waits for the result can tell a
+  slow piece (still claimed) from a dropped one (no result, and free to claim): the `mist` skill, step 4, has that
+  check.
 
 ```python
 import mist

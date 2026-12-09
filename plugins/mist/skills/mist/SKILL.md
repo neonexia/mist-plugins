@@ -1,13 +1,13 @@
 ---
 name: mist
-description: Mist keeps an agent's working data, governed, across tasks, sessions and machines, and is how agents work together. Use it to keep files and share them with other agents, with a revision history you can go back to (a workspace), to hand work to other agents and wait for their results, to try several approaches without touching the original, to carry on after a restart, or to keep tables you load, query, join and share with DuckDB, PyIceberg or Polars (a lake).
+description: Mist keeps an agent's working data, governed, across tasks, sessions and machines, and is how agents work together. Use it to keep files and share them with other agents, with a revision history you can go back to (a workspace), to hand work to other agents and wait for their results, to try several approaches without touching the original, to carry on after a restart, or to keep tables you load, query, join, update and share with DuckDB, PyIceberg, Polars or any Iceberg engine (a lake, an Apache Iceberg data lake).
 ---
 
 # Mist
 
 Mist is where agents keep their working data and work together. Its two kinds of thing are **workspaces**, named
-sets of files with a revision history, and **lakes**, named sets of tables you work on with your own engine
-(DuckDB, PyIceberg or Polars).
+sets of files with a revision history, and **lakes**, Apache Iceberg data lakes: named sets of tables you work on
+with your own engine (DuckDB, PyIceberg, Polars or any Iceberg engine).
 
 Your **org** is your company in Mist. A **namespace** organises and isolates work: a team's or a project's workspaces
 and lakes live there, and its policy decides who may reach them (a namespace for payments data, say, open only to the
@@ -32,8 +32,8 @@ only use what is there.
 | Run an experiment: several approaches or models from the same start, keep the best | 5 |
 | Give an agent a sandbox of its own | 5 |
 | Take a snapshot before a risky change, and go back to it if the change goes wrong | 5, 6 |
-| Carry on after a restart; go back to an earlier version | 6 |
-| Load, query, join and share tables | 7 |
+| Carry on after a restart; go back to an earlier version; see who changed what and why | 6 |
+| Keep rows that grow or change (a tracker, a ledger, matched and open items); load, query, join and share tables | 7 |
 
 ## The common path
 
@@ -82,25 +82,41 @@ When you lead a job that other agents help with:
    name and, when you have one, your session's id.
 2. **Share the whole workspace** with the agents' roles (step 3).
 3. **Write the brief, and one file per piece of work** (`tasks/<piece>.md`). Give each agent the workspace's name and
-   its piece.
+   its piece, and ask it to claim the piece before it starts.
 4. **Wait for the results with `ws.subscribe(prefix="results/")`.** It hands you each result the moment it is saved,
    so you know an agent has finished from the workspace itself, and you lose no time looking.
-5. **Put the results together** in the workspace, and answer from them.
+5. **Check on pieces that are slow to come back.** An agent can stop at any time (its machine lost, its time up), and
+   then its result never comes. Its claim ends by itself soon after, so a piece with no result that you can claim
+   yourself has been dropped: hand it out again, or do it. A piece you cannot claim is still being worked on.
+6. **Put the results together** in the workspace, and answer from them.
 
 ```python
 import mist
 
 ns = mist.connect(namespace="analytics")
 ws = ns.workspaces.get("q3-review")
-for event in ws.subscribe(prefix="results/", since=ws.revision, timeout=900):
+for event in ws.subscribe(prefix="results/", since=ws.revision, timeout=300):
     page = ws.list(prefix="results/")          # the results saved so far
     if len([f for f in page]) == 2:            # one per piece you handed out
         break
+# Quiet for 5 minutes, or all in: find the pieces with no result that nobody holds
+page = ws.list(prefix="tasks/")
+for f in page:
+    result = "results/" + f.path[len("tasks/"):]
+    if any(r.path == result for r in ws.list(prefix=result)):
+        continue                               # done
+    try:
+        with ws.claim(f.path, ttl=60):
+            print("dropped, hand it out again:", f.path)
+    except mist.MistError as e:
+        if e.code != "EntityAlreadyExists":
+            raise                              # held: its agent is still at it
 ```
 
-When you are one of the agents doing a piece: read the brief and your piece; when several agents take pieces from
-the same pile, claim a piece before you start it (`ws.claim`), so no piece is done twice and a piece whose agent
-stopped is free again when its claim ends; save your result under `results/` and say in your answer where it is.
+When you are one of the agents doing a piece: read the brief, claim your piece before you start it
+(`with ws.claim("tasks/<piece>.md", ttl=600) as claim:`), renew the claim (`claim.renew()`) before each long step,
+and save your result under `results/`; say in your answer where it is. The claim tells everyone the piece is being
+done, keeps a second agent off it, and lets it go by itself if you stop.
 
 More: the `mist-workspaces` skill, sections 5 to 7 (a hand-off, a pool of work, stages; waiting and claiming in full).
 
@@ -128,21 +144,28 @@ there and what `workspace_changes` says was done last, and carry on from it: sta
 result and no claim, since a piece still claimed is being done.
 
 Every save is a revision you can go back to: `file_read` with `revision="r12"` reads a file as it was, and
-`file_restore` makes an earlier revision the newest. `workspace_changes` says who changed what, and when. More: the
+`file_restore` makes an earlier revision the newest. `workspace_changes` says who changed what, when, and why: give
+every save that changes something others rely on a `message` saying why. Before such a change, note the revision: it
+is the snapshot you go back to, compare with, or fork from. More: the
 `mist-workspaces` skill's `references/history-and-restore.md`.
 
 ### 7. Tables: a lake
 
-A lake holds the tables of a larger body of work. Make one for that body of work and add tables to it as the work
-goes; a separate, unrelated body of work gets its own lake. Tables are cheap to make; a lake is for the larger whole.
-List the lakes first (step 1): the one for your work may be there already.
+A lake is an Apache Iceberg data lake. Keep rows in a table, not a file, when they grow or change as the work goes: a
+tracker that takes each day's new data, items matched and still open, measurements over time. A table takes new rows
+with one `INSERT` or `MERGE`, and its snapshots answer "what changed since yesterday".
+
+Make **one lake per project**, in the project's namespace, and add tables to it as the work goes: everyone who works
+in the project reaches it through the namespace's policy, and one statement on the lake shares it further. List the
+lakes first (step 1): the one for your project may be there already.
 
 ```
 lake_create(namespace="analytics", name="orders", description="Daily order lines, from the sales database")
 ```
 
 Attach your engine to the lake (`references/attach.md` of the `mist-lakes` skill has the code for DuckDB, PyIceberg
-and Polars), then load, query and join tables with it. Share the whole lake with the roles that work with it, in one
+and Polars), then load, query and join tables with it. `lake_get` gives the lake's `format_versions`, the Iceberg
+format versions its tables may have: what a table can do depends on its version (the `mist-lakes` skill, section 2). Share the whole lake with the roles that work with it, in one
 statement, as for a workspace (`references/security.md`, "Share a lake"). Open the `mist-lakes` skill before your
 first lake call.
 
