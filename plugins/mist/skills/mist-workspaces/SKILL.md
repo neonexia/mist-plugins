@@ -32,7 +32,7 @@ Read this before you start: each row is a situation you will meet, and the call 
 | You are asked for two or more alternatives before anyone decides | One fork per alternative from the same revision; compare them; bring the chosen one back | 8 |
 | You change something others rely on (a plan, a definition) | Note the revision first, and say why in the save's `message` | 8, 9 |
 | "Put back the version from before", or a change went wrong | Read the file at the earlier revision; `file_restore` makes it the newest | 9 |
-| "Who changed this, when, and why?" | `workspace_changes` for the file: who, when and each save's `message` | 4, 9 |
+| "Who changed this, when, and why?" | `workspace_changes` for the file: who (`by_name`, the person's username and name; `by`, the id), when, and each save's `message` | 4, 9 |
 | "Who read this, or tried to?" (an org admin) | The org's audit trail: the `mist` skill's `references/security.md`, "Who did what" | |
 | "What changed since yesterday?" | `workspace_changes` since the revision you noted then; read the file at both revisions | 4, 9 |
 | Rows that grow or change as new data arrives (a tracker, matched and open items) | A table in a lake, not a file: the `mist-lakes` skill | |

@@ -146,7 +146,8 @@ there and what `workspace_changes` says was done last, and carry on from it: sta
 result and no claim, since a piece still claimed is being done.
 
 Every save is a revision you can go back to: `file_read` with `revision="r12"` reads a file as it was, and
-`file_restore` makes an earlier revision the newest. `workspace_changes` says who changed what, when, and why: give
+`file_restore` makes an earlier revision the newest. `workspace_changes` says who changed what (`by_name`, the
+person's username and name, beside `by`, the id), when, and why: give
 every save that changes something others rely on a `message` saying why. Before such a change, note the revision: it
 is the snapshot you go back to, compare with, or fork from. More: the
 `mist-workspaces` skill's `references/history-and-restore.md`.
