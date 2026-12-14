@@ -1,6 +1,6 @@
 ---
 name: mist-workspaces
-description: Keep files in a Mist workspace and share them with other agents, across tasks, sessions and machines, with a revision history. Use it to save, read and change files, to hand work to another agent or a later session, to wait for another agent's work, to share out work among several agents so that no two do the same piece, to see who changed what, to go back to an earlier revision or undo a delete, to work in a fork, a copy of your own of a workspace (a sandbox for one run, several attempts to compare, a risky change to try first), and to share a workspace with a role. Use it before any file_* or workspace_* tool, or ns.workspaces in Python.
+description: Keep files in a Mist workspace and share them with other agents, across tasks, sessions and machines, with a revision history. Use it to save, read and change files, to hand work to another agent or a later session, to wait for another agent's work, to share out work among several agents so that no two do the same piece, to see who changed what, to go back to an earlier revision or undo a delete, to work in a fork, a copy of your own of a workspace (a sandbox for one run, several attempts to compare, a risky change to try first), and to share a workspace with a role. Use it before any file_* or workspace_* tool, or proj.workspaces in Python.
 ---
 
 # Mist workspaces
@@ -33,15 +33,14 @@ Read this before you start: each row is a situation you will meet, and the call 
 | You change something others rely on (a plan, a definition) | Note the revision first, and say why in the save's `message` | 8, 9 |
 | "Put back the version from before", or a change went wrong | Read the file at the earlier revision; `file_restore` makes it the newest | 9 |
 | "Who changed this, when, and why?" | `workspace_changes` for the file: who (`by_name`, the person's username and name; `by`, the id), when, and each save's `message` | 4, 9 |
-| "Who read this, or tried to?" (an org admin) | The org's audit trail: the `mist` skill's `references/security.md`, "Who did what" | |
 | "What changed since yesterday?" | `workspace_changes` since the revision you noted then; read the file at both revisions | 4, 9 |
 | Rows that grow or change as new data arrives (a tracker, matched and open items) | A table in a lake, not a file: the `mist-lakes` skill | |
 
 ## 1. Find or make the workspace
 
-Every tool names the namespace the workspace is in, by its name (`namespace="analytics"`): take it from your task, or
-ask the person. Not told which namespace? `namespace_list()` lists the ones you can use; pass the name of the one you
-pick: `workspace_list(namespace="analytics")`. The tools work in your own org; to work in another, pass `org` too.
+Every tool names the project the workspace is in, by its name (`project="analytics"`): take it from your task, or
+ask the person. Not told which project? `project_list()` lists the ones you can use; pass the name of the one you
+pick: `workspace_list(project="analytics")`. The tools work in your own org; to work in another, pass `org` too.
 Each workspace listed or made has its own `arn`, the name `policy_get` takes to share it.
 
 Not told which workspace? Call `workspace_list`: each workspace's `description` and `tags` say what it is for. Ask the
@@ -52,10 +51,10 @@ otherwise list and ask. A name that exists already is `EntityAlreadyExists`: use
 **Always give a new workspace a description and tags**, so other agents can tell what it is for:
 
 ```
-workspace_create(namespace="analytics", name="research", description="Q3 market notes", tags={"team": "research"})
+workspace_create(project="analytics", name="research", description="Q3 market notes", tags={"team": "research"})
 ```
 
-In Python: `ns.workspaces.create(name, description="Q3 market notes", tags={"team": "research"})`.
+In Python: `proj.workspaces.create(name, description="Q3 market notes", tags={"team": "research"})`.
 
 ## 2. Save and read files: every write names what it is based on
 
@@ -73,9 +72,9 @@ The top-level `revision` of `file_list` and `workspace_changes`, and each worksp
 notes.md based on r2 works while the workspace is at r9, if nobody changed notes.md since r2.
 
 ```
-file_write(namespace="analytics", workspace="research", path="notes.md", text="# Notes\n", if_absent=true)
-file_read(namespace="analytics", workspace="research", path="notes.md", lines=[1, 40])
-file_edit(namespace="analytics", workspace="research", path="notes.md", old="rate is 4%", new="rate is 5%")
+file_write(project="analytics", workspace="research", path="notes.md", text="# Notes\n", if_absent=true)
+file_read(project="analytics", workspace="research", path="notes.md", lines=[1, 40])
+file_edit(project="analytics", workspace="research", path="notes.md", old="rate is 4%", new="rate is 5%")
 ```
 
 Every save takes an optional `message`: say why you made the change ("finance review: floor at cost plus 10%"). It
@@ -112,8 +111,8 @@ The same call sent again unchanged conflicts again; always redo the change first
 
 ## 4. Pick up someone's work
 
-1. `file_list(namespace="analytics", workspace="research")`: the files and each file's revision.
-2. `workspace_changes(namespace="analytics", workspace="research")`: who changed what, oldest first, so the newest is at the end.
+1. `file_list(project="analytics", workspace="research")`: the files and each file's revision.
+2. `workspace_changes(project="analytics", workspace="research")`: who changed what, oldest first, so the newest is at the end.
 3. Read the files those changes name (`file_read`, or `ws.read_text`).
 
 ## 5. Work with other agents: which call when
@@ -165,8 +164,8 @@ import asyncio
 import mist
 
 async def wait_for_work():
-    async with mist.aconnect(namespace="analytics") as ns:
-        ws = await ns.workspaces.get("research")
+    async with mist.aconnect(project="analytics") as proj:
+        ws = await proj.workspaces.get("research")
         last = ws.revision                         # wait for what is saved after now
         async for event in ws.subscribe(prefix="results/", since=last, timeout=600):
             last = event.revision                  # keep it: pass it as since= after a restart, and nothing is missed
@@ -183,8 +182,8 @@ asyncio.run(wait_for_work())
 - It ends when you `break`, after `timeout` quiet seconds, or with an error whose `message` says what happened (the
   workspace was deleted, your access was removed).
 - In code that is not async, the same loop is `for event in ws.subscribe(prefix="results/", since=last, timeout=600):`
-  after `ns = mist.connect(...)` and `ws = ns.workspaces.get("research")`.
-- With the tools alone, look again with `workspace_changes(namespace="analytics", workspace="research", since="r12")`,
+  after `proj = mist.connect(...)` and `ws = proj.workspaces.get("research")`.
+- With the tools alone, look again with `workspace_changes(project="analytics", workspace="research", since="r12")`,
   passing the last revision you saw.
 
 ## 7. Take a piece of work so that no other agent does it too
@@ -203,8 +202,8 @@ Two uses:
 ```python
 import mist
 
-ns = mist.connect(namespace="analytics")
-ws = ns.workspaces.get("research")
+proj = mist.connect(project="analytics")
+ws = proj.workspaces.get("research")
 
 page = ws.list(prefix="tasks/")                         # the work waiting, a page at a time
 while page is not None:
@@ -262,8 +261,8 @@ The words you may arrive with:
 ```python
 import mist
 
-ns = mist.connect(namespace="analytics")
-ws = ns.workspaces.get("pricing")
+proj = mist.connect(project="analytics")
+ws = proj.workspaces.get("pricing")
 
 fork = ws.forks.create("run-42", revision=ws.revision)    # pricing's files as they are at that revision
 fork.write_text("prices.csv", "sku,price\nA1,12\n", if_revision="r1")   # every file of a new fork is at r1
@@ -273,10 +272,10 @@ ws.forks.delete("run-42")                                 # when the run is over
 ```
 
 - **Its name** is the workspace's name, `/`, and the name you gave: `pricing/run-42`. Open it later with
-  `ws.forks.get("run-42")` or `ns.workspaces.get("pricing/run-42")`; with the tools, pass
+  `ws.forks.get("run-42")` or `proj.workspaces.get("pricing/run-42")`; with the tools, pass
   `workspace="pricing/run-42"`. `ws.forks.list()` lists a workspace's forks. A fork can be forked.
 - **To make one** you need to read every file of the workspace and to be allowed to make workspaces in the
-  namespace.
+  project.
 - **It is yours alone** until you share it (section 10, on `fork.arn`). Whoever you share it with also needs read
   access to the workspace it came from, and so do you: what that workspace's policy stops a caller reading, the
   caller cannot read in the fork either.
@@ -325,15 +324,15 @@ person to paste one into the chat.
 
 ## The calls
 
-Each call as the tool and as the Python call. In Python, `ns = mist.connect(namespace="analytics")` and `ws = ns.workspaces.get("research")`.
+Each call as the tool and as the Python call. In Python, `proj = mist.connect(project="analytics")` and `ws = proj.workspaces.get("research")`.
 Where you run code and `import mist` fails, install the Python package once: `uv pip install mist-sdk` (or
 `pip install mist-sdk`).
 
 | Use it to | Tool | Python |
 |---|---|---|
-| Make a workspace | `workspace_create` | `ns.workspaces.create(name, description=..., tags=...)` |
-| Open a workspace | (each tool takes `workspace`) | `ns.workspaces.get(name)` |
-| See the workspaces you can read | `workspace_list` | `ns.workspaces.list()` |
+| Make a workspace | `workspace_create` | `proj.workspaces.create(name, description=..., tags=...)` |
+| Open a workspace | (each tool takes `workspace`) | `proj.workspaces.get(name)` |
+| See the workspaces you can read | `workspace_list` | `proj.workspaces.list()` |
 | List files: path, size, revision, tags | `file_list` | `ws.list(prefix=None, pattern=None, revision=None)` |
 | One file's revision and details | `file_get` | `ws.get_file(path)` |
 | Read text, whole or some lines | `file_read` | `ws.read_text(path, lines=(1, 40))` |
@@ -352,7 +351,7 @@ Where you run code and `import mist` fails, install the Python package once: `uv
 | Replace a file's tags | `file_set_tags` | `ws.set_tags(path, tags, if_revision="r2")` |
 | Make a copy of your own of a workspace, at a revision | (Python; then each tool takes `workspace="pricing/run-42"`) | `ws.forks.create(name, revision=None)`, `ws.forks.get(name)`, `ws.forks.list()`, `ws.forks.delete(name)` |
 | Share with a role | `role_list`, `policy_get`, `policy_put` | a policy on `ws.arn`: the `mist` skill's `references/security.md` |
-| Remove a whole workspace with its history (an org admin; it cannot be undone; to tidy up, `file_delete` files instead, which `file_restore` undoes). A workspace that has forks is removed after its forks, or with them by an org admin (`force=True`) | (Python) | `ns.workspaces.delete(name)` |
+| Remove a whole workspace with its history (an org admin; it cannot be undone; to tidy up, `file_delete` files instead, which `file_restore` undoes). A workspace that has forks is removed after its forks | (Python) | `proj.workspaces.delete(name)` |
 
 The tools `file_read`, `file_write`, `file_edit`, `file_batch`, `file_upload` and `file_download` carry a file's content.
 

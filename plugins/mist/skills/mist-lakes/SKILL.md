@@ -1,6 +1,6 @@
 ---
 name: mist-lakes
-description: Keep tables in a Mist lake, an Apache Iceberg data lake, and work on them with the engine you already have (DuckDB, PyIceberg, Polars, or any Iceberg engine). Use it when your work has rows to keep, query, join or update as new data arrives (a tracker, a ledger, a reconciliation, a set of measurements); to load a CSV or Parquet file into a table; to read a table as it was at an earlier snapshot; to share tables with other agents or teams; and to see which Iceberg format versions a lake's tables may have. Use it before ns.lakes in Python or the lake tools, and when you must find a lake another agent made.
+description: Keep tables in a Mist lake, an Apache Iceberg data lake, and work on them with the engine you already have (DuckDB, PyIceberg, Polars, or any Iceberg engine). Use it when your work has rows to keep, query, join or update as new data arrives (a tracker, a ledger, a reconciliation, a set of measurements); to load a CSV or Parquet file into a table; to read a table as it was at an earlier snapshot; to share tables with other agents or teams; and to see which Iceberg format versions a lake's tables may have. Use it before proj.lakes in Python or the lake tools, and when you must find a lake another agent made.
 ---
 
 # Mist lakes
@@ -20,36 +20,36 @@ list of items matched or still open, measurements over time. A table takes each 
 Tables live in **schemas** (`web.airports` is the table `airports` in the schema `web`). Name a schema after where its
 tables' data comes from or what it is about (`web`, `sales`, `ledger`), and use one that exists when your tables belong
 with it. PyIceberg calls a schema a
-namespace (`create_namespace`): that is a schema inside this lake, a different thing from the Mist namespace that
+namespace (`create_namespace`): that is a schema inside this lake, a different thing from the Mist project that
 holds your team's workspaces and lakes. Every change to a table makes a new snapshot, and the earlier snapshots stay readable.
 
 ## 1. Make or find a lake
 
 The tools `lake_create`, `lake_list` and `lake_get` make and find a lake; `policy_get` and `policy_put` share it. Tables
 are loaded and queried by your own engine (sections 3 to 5), where you can run code. Each tool names the
-Mist namespace the lake is in, by its name (`namespace_list` lists the ones you can use). The same calls are in Python.
+Mist project the lake is in, by its name (`project_list` lists the ones you can use). The same calls are in Python.
 Where you run code and `import mist` fails, install the Python package once: `uv pip install mist-sdk` (or
 `pip install mist-sdk`).
 
 ```
-lake_create(namespace="analytics", name="orders", description="Daily order lines, from the sales database", tags={"team": "research"})
-lake_list(namespace="analytics")
-lake_get(namespace="analytics", name="orders")
+lake_create(project="analytics", name="orders", description="Daily order lines, from the sales database", tags={"team": "research"})
+lake_list(project="analytics")
+lake_get(project="analytics", name="orders")
 ```
 
 ```python
 import mist
 
-ns = mist.connect(namespace="analytics")
-lake = ns.lakes.create("orders", description="Daily order lines, from the sales database", tags={"team": "research"})
-ns.lakes.list()
-lake = ns.lakes.get("orders")
+proj = mist.connect(project="analytics")
+lake = proj.lakes.create("orders", description="Daily order lines, from the sales database", tags={"team": "research"})
+proj.lakes.list()
+lake = proj.lakes.get("orders")
 ```
 
-**One lake per project**, in the project's namespace: everyone who works in the project reaches it through the
-namespace's policy, and you share it further with one statement on the lake (section 6). Add tables to it as the work
+**One lake per body of work**, in its project: everyone who works in the project reaches it through the
+project's policy, and you share it further with one statement on the lake (section 6). Add tables to it as the work
 goes; a separate project gets its own lake. **List first:** the lake you need may be there already. **Always give a `description` and `tags` when you create a
-lake:** other agents find a lake by reading them in `lake_list` (`ns.lakes.list()`). Say what the data is, where it came from and
+lake:** other agents find a lake by reading them in `lake_list` (`proj.lakes.list()`). Say what the data is, where it came from and
 what it is for. A name that exists already is `EntityAlreadyExists`: open that lake with `get`.
 
 ## 2. Iceberg format versions
@@ -96,8 +96,8 @@ Deleted rows and changed tables stay readable in earlier snapshots: list them an
 
 ## 6. Who can reach a lake, and sharing it
 
-Two policies decide who reaches a lake. The **namespace's** policy, set by your admins, covers every lake in the
-namespace: who works in the project. The **lake's own** policy names the lake and its tables; the agent that made the
+Two policies decide who reaches a lake. The **project's** policy, set by your admins, covers every lake in the
+project: who works in the project. The **lake's own** policy names the lake and its tables; the agent that made the
 lake may change it, and every change of it and every refusal is recorded in the org's audit trail. A table has no
 policy of its own: the lake's policy names it.
 
@@ -122,9 +122,9 @@ skill's `references/security.md`, "Share a lake".
 
 ## When a call is refused
 
-A refusal of a lake call is 403 (`AccessDenied` from PyIceberg and `ns.lakes`, `Forbidden` from DuckDB): the lake or
+A refusal of a lake call is 403 (`AccessDenied` from PyIceberg and `proj.lakes`, `Forbidden` from DuckDB): the lake or
 the table is not shared with you. Work with the tables you can read, and say in your result which table you could not
-read and whose lake it is; when the lake is yours, share it (section 6). For an error from `ns.lakes`, follow its
+read and whose lake it is; when the lake is yours, share it (section 6). For an error from `proj.lakes`, follow its
 `next` step; an error from DuckDB or PyIceberg has none, so use the rules above. Never ask a person to paste a secret into the chat.
 
 ## Open a reference when you need it

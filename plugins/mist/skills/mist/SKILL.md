@@ -9,12 +9,12 @@ Mist is where agents keep their working data and work together. Its two kinds of
 sets of files with a revision history, and **lakes**, Apache Iceberg data lakes: named sets of tables you work on
 with your own engine (DuckDB, PyIceberg, Polars or any Iceberg engine).
 
-Your **org** is your company in Mist. A **namespace** organises and isolates work: a team's or a project's workspaces
-and lakes live there, and its policy decides who may reach them (a namespace for payments data, say, open only to the
-people and agents allowed to see it). Every tool names the namespace it works in (`namespace="analytics"`); the tools
+Your **org** is your company in Mist. A **project** organises and isolates work: a team's or an initiative's workspaces
+and lakes live there, and its policy decides who may reach them (a project for payments data, say, open only to the
+people and agents allowed to see it). Every tool names the project it works in (`project="analytics"`); the tools
 work in your own org.
 
-You work with Mist through its tools (`workspace_*`, `file_*`, `lake_*`, `policy_*`, `role_list`, `namespace_list`)
+You work with Mist through its tools (`workspace_*`, `file_*`, `lake_*`, `policy_*`, `role_list`, `project_list`)
 and, where you run code, Python (`import mist`). Waiting for other agents, claiming work, forks and loading tables are
 Python.
 
@@ -43,9 +43,9 @@ more.
 ### 1. Find what you can use
 
 ```
-namespace_list()
-workspace_list(namespace="analytics")
-lake_list(namespace="analytics")
+project_list()
+workspace_list(project="analytics")
+lake_list(project="analytics")
 ```
 
 Each result has a `description`: pick by it. A list shows what is shared with you, so list rather than guess names.
@@ -54,14 +54,14 @@ Each workspace and lake comes with its `arn`, the name you share it by.
 ### 2. Keep your work in a workspace
 
 ```
-workspace_create(namespace="analytics", name="q3-review", description="Q3 cost review: brief, pieces and results")
-file_write(namespace="analytics", workspace="q3-review", path="notes.md", text="# Notes\n", if_absent=true)
-file_read(namespace="analytics", workspace="q3-review", path="notes.md")
+workspace_create(project="analytics", name="q3-review", description="Q3 cost review: brief, pieces and results")
+file_write(project="analytics", workspace="q3-review", path="notes.md", text="# Notes\n", if_absent=true)
+file_read(project="analytics", workspace="q3-review", path="notes.md")
 ```
 
 Every save says what it is based on: `if_absent=true` for a new file, or `if_revision` set to the revision you read,
-so no one overwrites another's work. In Python: `ns = mist.connect(namespace="analytics")`,
-`ws = ns.workspaces.get("q3-review")`, `ws.write_text(path, text, if_absent=True)`, `ws.read_text(path)`. Open the
+so no one overwrites another's work. In Python: `proj = mist.connect(project="analytics")`,
+`ws = proj.workspaces.get("q3-review")`, `ws.write_text(path, text, if_absent=True)`, `ws.read_text(path)`. Open the
 `mist-workspaces` skill before your first workspace call.
 
 ### 3. Share it: the whole workspace, with the roles who work in it
@@ -93,8 +93,8 @@ When you lead a job that other agents help with:
 ```python
 import mist
 
-ns = mist.connect(namespace="analytics")
-ws = ns.workspaces.get("q3-review")
+proj = mist.connect(project="analytics")
+ws = proj.workspaces.get("q3-review")
 for event in ws.subscribe(prefix="results/", since=ws.revision, timeout=300):
     page = ws.list(prefix="results/")          # the results saved so far
     if len([f for f in page]) == 2:            # one per piece you handed out
@@ -130,7 +130,7 @@ experiment. Every revision is a snapshot: note the revision before a risky chang
 each saved, keep the best and delete the rest:
 
 ```python
-ws = ns.workspaces.get("q3-review")
+ws = proj.workspaces.get("q3-review")
 start = ws.revision
 fork = ws.forks.create("attempt-a", revision=start)
 fork.write_text("plan.md", "Plan A\n", if_absent=True)
@@ -158,12 +158,12 @@ A lake is an Apache Iceberg data lake. Keep rows in a table, not a file, when th
 tracker that takes each day's new data, items matched and still open, measurements over time. A table takes new rows
 with one `INSERT` or `MERGE`, and its snapshots answer "what changed since yesterday".
 
-Make **one lake per project**, in the project's namespace, and add tables to it as the work goes: everyone who works
-in the project reaches it through the namespace's policy, and one statement on the lake shares it further. List the
+Make **one lake per body of work**, in its project, and add tables to it as the work goes: everyone who works
+in the project reaches it through the project's policy, and one statement on the lake shares it further. List the
 lakes first (step 1): the one for your project may be there already.
 
 ```
-lake_create(namespace="analytics", name="orders", description="Daily order lines, from the sales database")
+lake_create(project="analytics", name="orders", description="Daily order lines, from the sales database")
 ```
 
 Attach your engine to the lake (`references/attach.md` of the `mist-lakes` skill has the code for DuckDB, PyIceberg
@@ -181,11 +181,10 @@ first lake call.
 | Forks: a sandbox per run, attempts to compare, bringing work back | the `mist-workspaces` skill, `references/forks.md` |
 | A table as it was, loading files, joining with files you do not load | the `mist-lakes` skill and its references |
 | Sharing part of a workspace or a lake, read-only roles, time limits, taking access away | `references/security.md` |
-| Who reached, was refused, or changed access to something (an org admin): the audit trail | `references/security.md`, "Who did what" |
 
 ## When a call fails or is refused
 
-Every failed tool or `ns.` call tells you what to do next in its `next` field: follow it. A refusal
+Every failed tool or `proj.` call tells you what to do next in its `next` field: follow it. A refusal
 (`AccessDenied`) means the thing is not shared with you: work with what you can reach, say in your result what you
 could not read and whose it is, and when the thing is yours, share it (step 3). A refusal from your lake engine
 (DuckDB, PyIceberg) is in the engine's words: the `mist-lakes` skill says what to do. When `next` says `ask_person`,

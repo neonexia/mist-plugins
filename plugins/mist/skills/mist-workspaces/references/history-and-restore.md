@@ -18,7 +18,7 @@ The workspace in these examples has this history:
 ## What changed
 
 ```
-workspace_changes(namespace="analytics", workspace="research", since="r2")
+workspace_changes(project="analytics", workspace="research", since="r2")
 ```
 
 ```json
@@ -41,7 +41,7 @@ workspace_changes(namespace="analytics", workspace="research", since="r2")
 Add `revision` to a read to see the workspace as it was then. `config.yaml` at r2 is its r1 content:
 
 ```
-file_read(namespace="analytics", workspace="research", path="config.yaml", revision="r2")
+file_read(project="analytics", workspace="research", path="config.yaml", revision="r2")
 ```
 
 ```json
@@ -55,7 +55,7 @@ is not found.
 without `revision`:
 
 ```
-file_get(namespace="analytics", workspace="research", path="config.yaml")
+file_get(project="analytics", workspace="research", path="config.yaml")
 ```
 
 ```json
@@ -72,7 +72,7 @@ returns (r1 above): that is the old file's.
 `workspace_changes` and `path`. The condition is the file's current revision (r3):
 
 ```
-file_restore(namespace="analytics", workspace="research", path="config.yaml", revision="r1", if_revision="r3")
+file_restore(project="analytics", workspace="research", path="config.yaml", revision="r1", if_revision="r3")
 ```
 
 ```json
@@ -84,13 +84,13 @@ file_restore(namespace="analytics", workspace="research", path="config.yaml", re
 A deleted file's revision is the revision of its delete. Find it with `workspace_changes` and `path`:
 
 ```
-workspace_changes(namespace="analytics", workspace="research", path="report.md")
+workspace_changes(project="analytics", workspace="research", path="report.md")
 ```
 
 Say the result shows `report.md` saved at r7 and deleted at r8. Bring back r7, based on the delete (r8):
 
 ```
-file_restore(namespace="analytics", workspace="research", path="report.md", revision="r7", if_revision="r8")
+file_restore(project="analytics", workspace="research", path="report.md", revision="r7", if_revision="r8")
 ```
 
 `if_absent=true` in place of `if_revision` also works for a deleted file.

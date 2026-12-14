@@ -32,7 +32,7 @@ the same one when your sign-in expires.
 - **Lakes:** make and find lakes, attach DuckDB, PyIceberg or Polars, load data, query and join tables, read an earlier
   snapshot.
 - **Sharing:** list the roles of an org and give a role access to a workspace or a lake.
-- **Namespaces:** list the namespaces you can use in an org. Each call names the org and the namespace it works in, so
+- **Projects:** list the projects you can use in an org. Each call names the org and the project it works in, so
   one sign-in reaches every one you may use.
 
 The skills `mist:mist`, `mist:mist-workspaces` and `mist:mist-lakes` teach Claude these tasks; Claude opens them when a

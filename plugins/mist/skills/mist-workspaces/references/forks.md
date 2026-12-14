@@ -4,7 +4,7 @@ Open this when you need a copy of your own of a workspace: a sandbox for one run
 risky change to try first, or to bring a fork's work back.
 
 A fork starts with a workspace's files as they were at one revision. Saves in the fork stay in the fork. In every
-program below, `ns = mist.connect(namespace="analytics")` and `ws = ns.workspaces.get("pricing")`.
+program below, `proj = mist.connect(project="analytics")` and `ws = proj.workspaces.get("pricing")`.
 
 | You want to | Do this | It ends with |
 |---|---|---|
@@ -42,7 +42,7 @@ finally:
     ws.forks.delete("run-42")
 ```
 
-With the tools, an agent works in the fork by its full name: `file_read(namespace="analytics",
+With the tools, an agent works in the fork by its full name: `file_read(project="analytics",
 workspace="pricing/run-42", path="prices.csv")`.
 
 ## Several attempts, one kept
@@ -62,7 +62,7 @@ for name in ["try-a", "try-c"]:                      # try-b was best
     ws.forks.delete(name)                            # the best one stays: its name and revision are the record
 ```
 
-To improve the best attempt, fork it: open it with `ns.workspaces.get("pricing/try-b")` and make a fork of that.
+To improve the best attempt, fork it: open it with `proj.workspaces.get("pricing/try-b")` and make a fork of that.
 
 ## A new version on past data
 
@@ -140,5 +140,4 @@ One file can also be put back in the workspace itself: `ws.restore(path, revisio
 ## Removing
 
 - `ws.forks.delete(name)`: the agent that made the fork, or an org admin.
-- A fork that has forks of its own, and a workspace that has forks, are removed after their forks. An org admin
-  removes a workspace and every fork under it at once: `ns.workspaces.delete("pricing", force=True)`.
+- A fork that has forks of its own, and a workspace that has forks, are removed after their forks.

@@ -2,7 +2,7 @@
 
 Open this to attach DuckDB, PyIceberg or Polars to a lake, or when the engine cannot verify Mist's certificate.
 
-You need `lake.catalog_url` and `lake.warehouse` (`ns.lakes.get("orders")`), and your sign-in: the file named by
+You need `lake.catalog_url` and `lake.warehouse` (`proj.lakes.get("orders")`), and your sign-in: the file named by
 `MIST_IDENTITY_TOKEN_FILE`, else `AWS_WEB_IDENTITY_TOKEN_FILE`, else `~/.mist/identity-token`, where `mist login`
 keeps a person's sign-in. If none of them is there, stop and ask the person to sign in: `/mist:login <url>` in Claude Code, `mist login <url>` in
 a terminal.
